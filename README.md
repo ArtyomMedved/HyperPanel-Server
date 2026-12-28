@@ -1,84 +1,48 @@
-![HyperPanel server](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/server.png)
+![HyperPanel Server · Windows](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup.png)
 
-[← Все компоненты](https://github.com/ArtyomMedved/HyperPanel#readme)　 /　 [HyperPanel Client для Mac](https://github.com/ArtyomMedved/HyperPanel-Client#readme)
+<p align="center"><a href="https://artyommedved.github.io/HyperPanel/"><b>Документация</b></a>　·　<a href="https://artyommedved.github.io/HyperPanel/#trust">Проверить файл</a>　·　<a href="https://artyommedved.github.io/HyperPanel/#faq">Помощь</a>　·　<a href="https://artyommedved.github.io/HyperPanel/#activity">История звёзд ↗</a></p>
 
-Установите эту часть на ПК, где будут работать виртуальные машины. После установки подключитесь с Mac по адресу, который покажет сервер.
+<p align="center"><a href="https://github.com/ArtyomMedved/HyperPanel-Server/commits/main"><img alt="Последний коммит" src="https://img.shields.io/github/last-commit/ArtyomMedved/HyperPanel-Server?style=flat-square&color=75e5ce&label=commit"></a> <a href="https://github.com/ArtyomMedved/HyperPanel-Server/stargazers"><img alt="Звёзды GitHub" src="https://img.shields.io/github/stars/ArtyomMedved/HyperPanel-Server?style=flat-square&color=ffd08b&label=stars"></a> <a href="https://github.com/ArtyomMedved/HyperPanel-Server/issues"><img alt="Открытые вопросы" src="https://img.shields.io/github/issues/ArtyomMedved/HyperPanel-Server?style=flat-square&color=8ab8fc&label=issues"></a></p>
 
-<a href="https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.1/HyperPanel-Server-0.3.0-beta.1-Windows-x64.zip"><img width="52%" src="https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/win.png" alt="Скачать HyperPanel Server для Windows"></a>
+[← HyperPanel](https://github.com/ArtyomMedved/HyperPanel)　 /　 [Клиент для Mac →](https://github.com/ArtyomMedved/HyperPanel-Client)
 
-[Контрольная сумма SHA-256](https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.1/HyperPanel-Server-0.3.0-beta.1-Windows-x64.zip.sha256)　·　[Все версии](https://github.com/ArtyomMedved/HyperPanel-Server/releases)
+Установите сервер на ПК с Windows 11 Pro x64. Он запускает виртуальные машины Hyper-V и передаёт управление в приложение на Mac через Tailscale.
 
-> **0.3.0-beta.1** · Только для новой установки на тестовом хосте. Полный цикл установки Windows ещё не проверен.
+<a href="https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.2/HyperPanel-Server-0.3.0-beta.2-Setup.exe"><img width="55%" src="https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/download-win.png" alt="Скачать сервер Windows"></a>
 
-**Обзор хоста**
+**0.3.0-beta.2**　[SHA-256](https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.2/HyperPanel-Server-0.3.0-beta.2-Setup.exe.sha256) · [Релизы](https://github.com/ArtyomMedved/HyperPanel-Server/releases) · [Код мастера](installer/)
 
-![Обзор хоста](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/host.png)
+> Только для чистой установки на тестовом ПК. EXE пока без подписи издателя. На Windows проверены распаковка, скрипты, создание окна и формат данных Tailscale. Полный цикл установки на чистой системе ещё не проверен.
 
-## Подготовка
-Бета рассчитана на чистую установку на тестовом хосте. Служба получает права группы администраторов Hyper-V и видит существующие ВМ. Сделай резервную копию. Установка поверх старой версии, миграция и автоматический откат не поддерживаются.
+## Установка без команд
 
-- Windows 11 Pro x64 с включённым Hyper-V, модулем PowerShell и компилятором .NET Framework 4.x.
-- Системные установки PowerShell 7.4+, Node.js 24+ и Tailscale в стандартных папках Program Files. Переносная копия PowerShell в профиле пользователя не подходит для службы.
-- Войди в Tailscale на хосте без тегов. Нужны MagicDNS, HTTPS и разрешение на Serve. Клиент должен принадлежать тому же владельцу.
-- Локальный фиксированный диск NTFS, свободные порты 5187, 5188 и 5191.
+1. Сохраните резервную копию. [Сверьте скачанный EXE](https://artyommedved.github.io/HyperPanel/#trust) и откройте его с правами администратора.
+2. Задайте отдельный пароль от 20 символов и выберите диск NTFS. Новые данные попадут в папку `HyperPanelData`. Управление рабочим столом включайте по желанию.
+3. Нажмите **Установить**. Мастер проверит Hyper-V и скачает недостающие PowerShell 7, Node.js и Tailscale. После запроса на перезагрузку снова откройте мастер.
+4. Войдите в Tailscale через область уведомлений. Подтвердите Serve, если потребуется. Скопируйте адрес сервера в [клиент Mac](https://github.com/ArtyomMedved/HyperPanel-Client).
 
-## Установка
-Скачай Windows ZIP и .sha256 из [Releases](https://github.com/ArtyomMedved/HyperPanel-Server/releases). В PowerShell 7 проверь архив перед распаковкой.
+![Нагрузка хоста в интерфейсе HyperPanel на демоданных](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/host.png)
 
-```powershell
-$file = 'HyperPanel-Server-0.3.0-beta.1-Windows-x64.zip'
-if ((Get-FileHash $file -Algorithm SHA256).Hash -ne ((Get-Content "$file.sha256" -Raw) -split '\s+')[0]) { throw 'SHA256 mismatch' }
-Expand-Archive $file -DestinationPath .\HyperPanelBeta
-Set-Location .\HyperPanelBeta
-.\Install.ps1 -CheckOnly -Drive D
-```
+## Что меняется в Windows
 
-Выбери существующий диск в обеих командах. Без -Drive используется C. После успешной проверки открой папку распаковки в PowerShell 7 от имени администратора и выполни
+Служба HyperPanel получает права администраторов Hyper-V на все ВМ хоста. Пароль хранится открытым текстом в каталоге State с ограниченными правами. При включении рабочего стола создаётся задача входа для текущего пользователя. FFmpeg для аппаратного видео в мастер не входит. Мастер сохраняет ранее установленные зависимости и останавливается при конфликте настроек Serve. Автоматического отката нет.
 
-```powershell
-.\Install.ps1 -Drive D
-```
-
-Для управления рабочим столом добавь к этой же команде -Desktop. Агент запускается в интерактивном сеансе установившего пользователя. Для WebRTC с NVIDIA NVENC дополнительно укажи -FFmpeg 'C:\Tools\ffmpeg.exe' со своей сборкой FFmpeg с ddagrab и h264_nvenc. Этот параметр создаёт правило UDP 52100–52115 на интерфейсе Tailscale. FFmpeg в комплект не входит.
-
-Подтверди INSTALL и задай отдельный пароль от 20 символов. Пароль хранится открытым текстом в каталоге State с ограниченными правами. Не публикуй State, agent.json и owner.txt. Служба HyperPanel запускается автоматически. Новые данные размещаются в HyperPanelData на выбранном диске. Журнал службы находится в Program Files\HyperPanel\State\service.log.
-
-Проверь `tailscale serve status`. Если корневой маршрут HTTPS свободен, выполни
-
-```powershell
-tailscale serve --bg http://127.0.0.1:5188
-```
-
-Не включай Funnel и не открывай порты панели в интернет. Введи выведенное установщиком DNS-имя в клиенте. Для браузера используй HTTPS, логин hyperpanel и пароль панели.
-
-
-## Обзор за 10 секунд
-
-![Демонстрация HyperPanel](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/tour.gif)
-
-[Скачать видео · MP4](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/tour.mp4)　·　Запись интерфейса с демонстрационными данными.
+[Требования и решение проблем](https://artyommedved.github.io/HyperPanel/#faq) · [Сообщить об ошибке](https://github.com/ArtyomMedved/HyperPanel-Server/issues/new)
 
 <details>
-<summary>Для разработчиков · сборка, тесты и выпуск версий</summary>
+<summary>Сборка EXE и тестирование</summary>
 
+На macOS с Mono, Python 3 и Go версии из rtc/go.mod выполните в корне репозитория
 
-Архив выпуска уже содержит rtc/hp-rtc.exe. При сборке из Git на Windows с Go версии из rtc/go.mod выполни из корня
-
-```powershell
-Push-Location rtc
-go build -trimpath -buildvcs=false -o hp-rtc.exe .
-Pop-Location
+```sh
+python3 installer/build.py
 node desktop-auth.test.mjs
 node monitoring.test.mjs
 node rtc-input.test.mjs
 ```
 
-Для vm-cleanup.test.cjs нужны Playwright, Chromium и WebKit. Проверки браузера используют имитацию ответов. Полный цикл чистой установки на Windows для beta.1 ещё не подтверждён.
-
-## Версии
-Ветка develop предназначена для изменений, main — для выпусков. Для новой версии обнови номер и инструкции, прогони тесты, перенеси изменения в main и поставь тег вида v0.3.0-beta.1. Публикуй ZIP с контрольной суммой SHA-256 как GitHub Pre-release. Сообщения об ошибках принимаются через Issues без паролей, адресов и личных данных.
-
+Сборка создаёт Windows x64 EXE и SHA-256 в dist. Параметр `--check` проверяет распаковку во временной папке без установки. Для теста vm-cleanup.test.cjs нужны Playwright, Chromium и WebKit.
 
 </details>
 
-Бета доступна для скачивания, установки, использования и тестирования. Условия сторонних компонентов перечислены в THIRD-PARTY.txt.
+Бета доступна для скачивания, установки, использования и тестирования. [Сторонние компоненты](THIRD-PARTY.txt)

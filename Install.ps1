@@ -1,6 +1,6 @@
 #Requires -Version 7.4
 [CmdletBinding()]
-param([ValidatePattern('^[a-zA-Z]$')][string]$Drive='C',[switch]$Desktop,[switch]$CheckOnly,[string]$FFmpeg)
+param([ValidatePattern('^[a-zA-Z]$')][string]$Drive='C',[switch]$Desktop,[switch]$CheckOnly,[string]$FFmpeg,[switch]$Wizard)
 $ErrorActionPreference='Stop'
 if (!$IsWindows -or [Runtime.InteropServices.RuntimeInformation]::OSArchitecture -ne 'X64') {throw 'Windows x64 required'}
 $dest="$env:ProgramFiles\HyperPanel"
@@ -31,9 +31,14 @@ try {
  if($Desktop -and ((Get-ScheduledTask -TaskName 'HyperPanel Desktop Agent' -ErrorAction SilentlyContinue) -or (Test-Path "$env:LOCALAPPDATA\HyperPanel\agent.json"))){throw 'Existing agent detected'}
  $null=Get-VMHost
  Write-Host "New service HyperPanel (Hyper-V Administrators), data $data, server $name, desktop agent $Desktop"
+ if($Wizard){
+   $password=[Text.Encoding]::UTF8.GetString([Convert]::FromBase64String([Console]::ReadLine()))
+   if($password.Length -lt 20 -or $password.Length -gt 128 -or [string]::IsNullOrWhiteSpace($password)){throw 'Invalid password'}
+ } else {
  if((Read-Host 'Type INSTALL to continue') -cne 'INSTALL'){return}
  $password=Read-Host 'New HyperPanel password (20+ characters)' -MaskInput
  if($password.Length -lt 20 -or $password -cne (Read-Host 'Repeat password' -MaskInput)){throw 'Invalid length or passwords differ'}
+ }
  $null=New-Item $dest -ItemType Directory
  foreach($pattern in '*.mjs','*.js','*.css','*.html','*.png','*.webmanifest'){
    Get-ChildItem -LiteralPath $PSScriptRoot -Filter $pattern -File | Copy-Item -Destination $dest
@@ -74,6 +79,10 @@ try {
  Start-Service HyperPanel
  Start-Sleep 4
  if((Get-Service HyperPanel).Status -ne 'Running'){throw 'Check State\service.log'}
+ if($Wizard){
+   Set-Content "$dest\State\setup.pending" -Value $name
+   return
+ }
  Write-Host 'Verify Tailscale Serve status, then publish to your tailnet:'
  Write-Host 'tailscale serve --bg http://127.0.0.1:5188'
  Write-Host "Client address: $name   Login: hyperpanel"

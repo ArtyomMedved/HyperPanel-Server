@@ -1,33 +1,45 @@
-![HyperPanel Server · Windows](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup.png)
+![HyperPanel Server](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/server-hero.png)
 
-<p align="center"><a href="https://artyommedved.github.io/HyperPanel/"><b>Документация</b></a>　·　<a href="https://artyommedved.github.io/HyperPanel/#trust">Проверить файл</a>　·　<a href="https://artyommedved.github.io/HyperPanel/#faq">Помощь</a>　·　<a href="https://artyommedved.github.io/HyperPanel/#activity">История звёзд ↗</a></p>
+<p align="center"><a href="https://github.com/ArtyomMedved/HyperPanel">Все компоненты</a>　 /　 <a href="https://artyommedved.github.io/HyperPanel/">Инструкция</a>　 /　 <a href="https://artyommedved.github.io/HyperPanel/#trust">Проверить файл</a>　 /　 <a href="https://github.com/ArtyomMedved/HyperPanel-Server/releases">Релизы</a></p>
 
-<p align="center"><a href="https://github.com/ArtyomMedved/HyperPanel-Server/commits/main"><img alt="Последний коммит" src="https://img.shields.io/github/last-commit/ArtyomMedved/HyperPanel-Server?style=flat-square&color=75e5ce&label=commit"></a> <a href="https://github.com/ArtyomMedved/HyperPanel-Server/stargazers"><img alt="Звёзды GitHub" src="https://img.shields.io/github/stars/ArtyomMedved/HyperPanel-Server?style=flat-square&color=ffd08b&label=stars"></a> <a href="https://github.com/ArtyomMedved/HyperPanel-Server/issues"><img alt="Открытые вопросы" src="https://img.shields.io/github/issues/ArtyomMedved/HyperPanel-Server?style=flat-square&color=8ab8fc&label=issues"></a></p>
+## На компьютере, где работают ВМ
 
-[← HyperPanel](https://github.com/ArtyomMedved/HyperPanel)　 /　 [Клиент для Mac →](https://github.com/ArtyomMedved/HyperPanel-Client)
+Поставьте сервер на **Windows 11 Pro x64** с поддержкой Hyper-V. Для управления с другого компьютера скачайте [HyperPanel Client](https://github.com/ArtyomMedved/HyperPanel-Client). Если сервер уже настроен, этот шаг можно пропустить.
 
-Установите сервер на ПК с Windows 11 Pro x64. Он запускает виртуальные машины Hyper-V и передаёт управление в приложение на Mac через Tailscale.
+<a href="https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.2/HyperPanel-Server-0.3.0-beta.2-Setup.exe"><img width="54%" src="https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/host-exe.png" alt="Установить сервер Windows"></a>
 
-<a href="https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.2/HyperPanel-Server-0.3.0-beta.2-Setup.exe"><img width="55%" src="https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/download-win.png" alt="Скачать сервер Windows"></a>
+[Версия 0.3.0-beta.2](https://github.com/ArtyomMedved/HyperPanel-Server/releases/tag/v0.3.0-beta.2)　·　[SHA-256](https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.2/HyperPanel-Server-0.3.0-beta.2-Setup.exe.sha256)　·　[Исходный код мастера](installer/)
 
-**0.3.0-beta.2**　[SHA-256](https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.2/HyperPanel-Server-0.3.0-beta.2-Setup.exe.sha256) · [Релизы](https://github.com/ArtyomMedved/HyperPanel-Server/releases) · [Код мастера](installer/)
+> Для чистой установки на тестовом ПК. EXE без подписи издателя. Сохраните резервную копию. На Windows проверены распаковка и открытие формы. Полная установка пока не подтверждена.
 
-> Только для чистой установки на тестовом ПК. EXE пока без подписи издателя. На Windows проверены распаковка, скрипты, создание окна и формат данных Tailscale. Полный цикл установки на чистой системе ещё не проверен.
+## Четыре шага в мастере
 
-## Установка без команд
+![Настройка пароля, диска и доступа к рабочему столу в HyperPanel Server](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup-guide.gif)
 
-1. Сохраните резервную копию. [Сверьте скачанный EXE](https://artyommedved.github.io/HyperPanel/#trust) и откройте его с правами администратора.
-2. Задайте отдельный пароль от 20 символов и выберите диск NTFS. Новые данные попадут в папку `HyperPanelData`. Управление рабочим столом включайте по желанию.
-3. Нажмите **Установить**. Мастер проверит Hyper-V и скачает недостающие PowerShell 7, Node.js и Tailscale. После запроса на перезагрузку снова откройте мастер.
-4. Войдите в Tailscale через область уведомлений. Подтвердите Serve, если потребуется. Скопируйте адрес сервера в [клиент Mac](https://github.com/ArtyomMedved/HyperPanel-Client).
+[Открыть исходное окно](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup-01.png)　·　[Посмотреть пример заполнения](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup-02.png)
 
-![Нагрузка хоста в интерфейсе HyperPanel на демоданных](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/host.png)
+На снимках показан мастер Windows с демонстрационными данными. Упоминание Mac в версии β 2 относится и к клиенту Windows.
 
-## Что меняется в Windows
+1. **Пароль.** Придумайте отдельный пароль от 20 символов и повторите его.
+2. **Хранилище.** Выберите локальный диск NTFS. Для новых данных мастер создаст папку `HyperPanelData`.
+3. **Рабочий стол.** Оставьте флажок снятым, если нужен только доступ к виртуальным машинам.
+4. **Установка.** Подтвердите права администратора при запуске. Нажмите «Установить». После запроса на перезагрузку снова откройте мастер.
 
-Служба HyperPanel получает права администраторов Hyper-V на все ВМ хоста. Пароль хранится открытым текстом в каталоге State с ограниченными правами. При включении рабочего стола создаётся задача входа для текущего пользователя. FFmpeg для аппаратного видео в мастер не входит. Мастер сохраняет ранее установленные зависимости и останавливается при конфликте настроек Serve. Автоматического отката нет.
+Войдите в Tailscale и подтвердите Serve, если появится запрос. В конце мастер покажет адрес. Скопируйте его в [клиент на Windows или Mac](https://github.com/ArtyomMedved/HyperPanel-Client).
 
-[Требования и решение проблем](https://artyommedved.github.io/HyperPanel/#faq) · [Сообщить об ошибке](https://github.com/ArtyomMedved/HyperPanel-Server/issues/new)
+## Что изменится на ПК
+
+| Компонент | Назначение |
+| --- | --- |
+| Hyper-V | Запускает виртуальные машины. Мастер может включить этот компонент Windows. |
+| Node.js, PowerShell 7 и Tailscale | Мастер скачивает отсутствующие пакеты и проверяет SHA-256. Уже установленные версии сохраняет. |
+| Служба HyperPanel | Стартует вместе с Windows и получает права управления всеми ВМ. |
+| Tailscale Serve | Предоставляет владельцу доступ по HTTPS внутри сети. При конфликте с существующим маршрутом мастер остановится. |
+| Агент рабочего стола | По выбору запускается при входе пользователя и даёт управление сеансом Windows. |
+
+Пароль хранится в открытом виде в каталоге State с ограниченными правами. FFmpeg в комплект не входит. Автоматического отката нет.
+
+[Если установка остановилась](https://artyommedved.github.io/HyperPanel/#faq)　·　[Сообщить об ошибке](https://github.com/ArtyomMedved/HyperPanel-Server/issues/new)
 
 <details>
 <summary>Сборка EXE и тестирование</summary>
@@ -46,3 +58,5 @@ node rtc-input.test.mjs
 </details>
 
 Бета доступна для скачивания, установки, использования и тестирования. [Сторонние компоненты](THIRD-PARTY.txt)
+
+<p align="center"><a href="https://github.com/ArtyomMedved/HyperPanel-Server/commits/main"><img alt="Последний коммит" src="https://img.shields.io/github/last-commit/ArtyomMedved/HyperPanel-Server?style=flat-square&color=75e5ce&label=commit"></a> <a href="https://github.com/ArtyomMedved/HyperPanel-Server/stargazers"><img alt="Звёзды GitHub" src="https://img.shields.io/github/stars/ArtyomMedved/HyperPanel-Server?style=flat-square&color=ffd08b&label=stars"></a> <a href="https://github.com/ArtyomMedved/HyperPanel-Server/issues"><img alt="Открытые вопросы" src="https://img.shields.io/github/issues/ArtyomMedved/HyperPanel-Server?style=flat-square&color=8ab8fc&label=issues"></a></p>

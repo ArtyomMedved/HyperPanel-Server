@@ -1,5 +1,18 @@
-# HyperPanel Server · Windows x64
-Панель для одного владельца Hyper-V. Управление ВМ, ISO, дисками, мониторинг и консоль через Tailscale. [Клиент macOS](https://github.com/ArtyomMedved/HyperPanel-Client/releases).
+![HyperPanel server](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/server.png)
+
+[← Все компоненты](https://github.com/ArtyomMedved/HyperPanel#readme)　 /　 [HyperPanel Client для Mac](https://github.com/ArtyomMedved/HyperPanel-Client#readme)
+
+Установите эту часть на ПК, где будут работать виртуальные машины. После установки подключитесь с Mac по адресу, который покажет сервер.
+
+<a href="https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.1/HyperPanel-Server-0.3.0-beta.1-Windows-x64.zip"><img width="52%" src="https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/win.png" alt="Скачать HyperPanel Server для Windows"></a>
+
+[Контрольная сумма SHA-256](https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.1/HyperPanel-Server-0.3.0-beta.1-Windows-x64.zip.sha256)　·　[Все версии](https://github.com/ArtyomMedved/HyperPanel-Server/releases)
+
+> **0.3.0-beta.1** · Только для новой установки на тестовом хосте. Полный цикл установки Windows ещё не проверен.
+
+**Обзор хоста**
+
+![Обзор хоста](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/host.png)
 
 ## Подготовка
 Бета рассчитана на чистую установку на тестовом хосте. Служба получает права группы администраторов Hyper-V и видит существующие ВМ. Сделай резервную копию. Установка поверх старой версии, миграция и автоматический откат не поддерживаются.
@@ -38,7 +51,17 @@ tailscale serve --bg http://127.0.0.1:5188
 
 Не включай Funnel и не открывай порты панели в интернет. Введи выведенное установщиком DNS-имя в клиенте. Для браузера используй HTTPS, логин hyperpanel и пароль панели.
 
-## Сборка и тесты
+
+## Обзор за 10 секунд
+
+![Демонстрация HyperPanel](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/tour.gif)
+
+[Скачать видео · MP4](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/tour.mp4)　·　Запись интерфейса с демонстрационными данными.
+
+<details>
+<summary>Для разработчиков · сборка, тесты и выпуск версий</summary>
+
+
 Архив выпуска уже содержит rtc/hp-rtc.exe. При сборке из Git на Windows с Go версии из rtc/go.mod выполни из корня
 
 ```powershell
@@ -54,5 +77,8 @@ node rtc-input.test.mjs
 
 ## Версии
 Ветка develop предназначена для изменений, main — для выпусков. Для новой версии обнови номер и инструкции, прогони тесты, перенеси изменения в main и поставь тег вида v0.3.0-beta.1. Публикуй ZIP с контрольной суммой SHA-256 как GitHub Pre-release. Сообщения об ошибках принимаются через Issues без паролей, адресов и личных данных.
+
+
+</details>
 
 Бета доступна для скачивания, установки, использования и тестирования. Условия сторонних компонентов перечислены в THIRD-PARTY.txt.

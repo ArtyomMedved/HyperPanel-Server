@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Настройки ВМ · HyperPanel</title>
+<meta name="theme-color" content="#121a25">
+<link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/app-icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/app-icon-192.png">
+<link rel="stylesheet" href="/panel.css">
+<script src="/app.js" defer></script>
+<style>
+#content{min-width:0}#content .card{min-height:180px}#content form{display:grid;gap:10px;max-width:620px}#content fieldset{display:grid;gap:9px;margin:0;padding:0;border:0}#content label{display:grid;gap:5px;max-width:420px}#content label.row{display:flex}#content .item{margin:12px 0;padding-top:12px;border-top:1px solid #293647}#content .error,.error{color:#ffac9a}button.warn{color:#f8bf90}#power{margin-bottom:16px}
+</style>
+<script src="/vm.js" defer></script>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+<a href="/" class="brand"><span class="brand-mark">▰</span>HyperPanel</a>
+<nav class="nav" aria-label="Разделы панели">
+<a href="/">Обзор хоста</a><a href="/vms" aria-current="location">Виртуальные машины</a><a href="/connections">Доступ SSH / RDP</a><a href="/storage">Хранилище и ISO</a><a href="/network">Виртуальная сеть</a><a href="/activity">Журнал операций</a>
+</nav>
+<div class="app-tools"><a href="/app" data-browser-only hidden>Приложение и установка</a><span data-host-state data-state="checking" role="status">Проверяем связь</span><button type="button" data-desktop-logout hidden>Выйти</button></div>
+</aside>
+<main class="workspace">
+<header><div><a href="/vms">Виртуальные машины</a><h1 id="name">Настройки ВМ</h1><p id="summary" class="muted"></p></div></header>
+<div id="power" class="row"></div>
+<div class="split">
+<nav id="vm-navigation" class="card subnav" aria-label="Разделы настроек"></nav>
+<section id="content" aria-label="Настройки ВМ"></section>
+</div>
+<p id="status" class="status muted" role="status">Загружаем настройки…</p>
+</main>
+</div>
+</body></html>

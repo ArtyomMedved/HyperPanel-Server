@@ -1,0 +1,13 @@
+*.exe
+*.zip
+*.log
+*.sqlite*
+*.pem
+*.pfx
+.env*
+State/
+owner.txt
+config.json
+agent.json
+node_modules/
+.DS_Store

@@ -1,0 +1,117 @@
+:root {
+  color-scheme: dark;
+  font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  color: #f1f6ff;
+  background: #090f18;
+}
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  place-items: center;
+  padding: 20px;
+  background: radial-gradient(ellipse at 24% 42%, #12303680, transparent 56%), #090f18;
+}
+.screen {
+  position: relative;
+  width: min(100%, 416px);
+  min-width: 0;
+  padding: clamp(22px, 4vw, 38px);
+  background: #121c2a;
+  border: 1px solid #2a394c;
+  border-radius: 20px;
+  box-shadow: 0 24px 72px #0005;
+}
+.brand { font-weight: 680; font-size: 19px; letter-spacing: -.55px; display: flex; align-items: center; gap: 10px }
+.brand span {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  line-height: 1;
+  border-radius: 10px;
+  background: #76e7cf;
+  font-size: 0;
+}
+.brand span::before {
+  content: "";
+  width: 15px;
+  height: 4px;
+  background: #0b292d;
+  box-shadow: 0 6px #0b292d;
+  transform: translateY(-3px) skew(-22deg);
+}
+h1 { margin: 26px 0 8px; font-size: clamp(23px, 3vw, 28px); line-height: 1.17; letter-spacing: -.75px }
+p { color: #afc0d4; font-size: 15px; margin: 0 }
+form { display: grid; grid-template-columns: minmax(0,1fr) }
+label { margin: 17px 0 6px; font-size: 14px; font-weight: 550 }
+input, button {
+  min-width: 0;
+  width: 100%;
+  padding: 11px 14px;
+  font: inherit;
+  color: inherit;
+  background: #0b131f;
+  border: 1px solid #364861;
+  border-radius: 10px;
+}
+input:focus { outline: none; border-color: #76e7cf; box-shadow: 0 0 0 3px #76e7cf22 }
+button { margin-top: 24px; border: none; font-weight: 650; background: #76e7cf; color: #06251f; cursor: pointer }
+button:hover { background: #a2f6e5 }
+button:focus-visible { outline: 2px solid #76e7cf; outline-offset: 3px }
+button:disabled { background: #26364b; color: #c3d6eb; cursor: progress; overflow: hidden; position: relative }
+button:disabled::after { content: ""; position: absolute; bottom: 0; left: 0; width: 35%; height: 2px; background: #76e7cf; animation: checking 1.4s infinite alternate ease-in-out }
+@keyframes checking { to { transform: translateX(190%) } }
+@media (prefers-reduced-motion:reduce) { button:disabled::after { animation: none; width: 100% } }
+.error { margin-top: 15px; background: #41242a; color: #ffc1ba; padding: 12px; border-radius: 9px }
+.foot { margin-top: 22px; padding-top: 16px; border-top: 1px solid #28394c; font-size: 13px }
+.foot::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #76e7cf; margin-right: 8px }
+@media (min-width: 850px) and (min-height: 590px) {
+  .screen { width: 810px; max-width: 100%; padding: 50px 52px 48px 442px; min-height: 498px; isolation: isolate; overflow: hidden }
+  .screen::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 388px;
+    border-right: 1px solid #2b424f;
+    background: radial-gradient(circle, #88e8de22 1px, transparent 1.3px) 0 0/19px 19px,
+      radial-gradient(ellipse at 50% 48%, #1a5361, transparent 64%), linear-gradient(145deg,#132d39,#0c1826);
+    z-index: -1;
+  }
+  /* A stack of virtual disks, drawn locally even when the host is unreachable. */
+  .screen::after {
+    content: "";
+    position: absolute;
+    left: 112px;
+    top: calc(50% - 130px);
+    width: 160px;
+    height: 160px;
+    border: 2px solid #92ffec;
+    border-radius: 26px;
+    transform: scaleY(.56) rotate(45deg);
+    background: linear-gradient(135deg,#85fbe1,#36b6b3);
+    box-shadow: inset 0 0 0 15px #76e7cf, inset 0 0 0 17px #a4ffec,
+      10px 10px #218e92, 11px 11px #68e6da,
+      44px 44px #174653, 46px 46px #68e6da, 55px 55px #123543, 56px 56px #329295,
+      88px 88px #143846, 90px 90px #49adaf, 99px 99px #112b39, 100px 100px #38707d,
+      137px 137px 48px #07141ea6;
+    z-index: -1;
+  }
+  .brand, .foot { position: absolute; left: 36px; margin: 0; padding: 0; border: 0 }
+  .brand { top: 34px }
+  .foot { bottom: 34px; color: #c2dcdf }
+  .screen h1 { margin-top: 14px }
+  .screen:has(#retry) { display: flex; flex-direction: column; justify-content: center }
+}
+@media (max-height: 540px) {
+  body { padding: 10px }
+  .screen { padding: 16px 20px }
+  h1, label, button, .foot { margin-top: 9px }
+  input, button { padding-block: 8px }
+  .foot { padding-top: 8px }
+}
+.foot[data-state="offline"]::before { background: #ffb697 }
+.foot[data-state="checking"]::before { background: #a6bdd4 }

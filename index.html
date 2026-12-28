@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HyperPanel</title>
+<meta name="theme-color" content="#121a25">
+<link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/app-icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/app-icon-192.png">
+<link rel="stylesheet" href="/panel.css">
+<script src="/app.js" defer></script>
+<script src="/iso.js" defer></script>
+<script src="/host-monitor.js" defer></script>
+<script src="/panel.js" defer></script>
+</head>
+<body>
+<div class="shell">
+<aside class="sidebar">
+<a href="/" class="brand"><span class="brand-mark">▰</span>HyperPanel</a>
+<nav class="nav" aria-label="Разделы панели">
+<a href="/">Обзор хоста</a><a href="/history">История нагрузки</a><a href="/vms">Виртуальные машины</a><a href="/connections">Доступ SSH / RDP</a><a href="/storage">Хранилище и ISO</a><a href="/network">Виртуальная сеть</a><a href="/archives">Копии и шаблоны</a><a href="/activity">Журнал операций</a>
+</nav>
+<div class="app-tools"><a href="/app" data-browser-only hidden>Приложение и установка</a><span data-host-state data-state="checking" role="status">Проверяем связь</span><button type="button" data-desktop-logout hidden>Выйти</button></div>
+</aside>
+<main class="workspace">
+<header><div><p class="muted" id="context"></p><h1 id="title">HyperPanel</h1></div><div class="row" id="actions"></div></header>
+<aside class="card row spread app-promo" data-app-promo hidden aria-labelledby="app-promo-title">
+<div><h2 id="app-promo-title">HyperPanel в отдельном окне</h2><p data-promo-help class="muted"></p></div>
+<a class="button primary" href="/app" data-promo-link>Установить приложение</a>
+</aside>
+<div id="content"></div>
+<section id="app-install" class="card app-install" aria-labelledby="web-install-title" hidden>
+<h2 id="web-install-title">Веб-приложение</h2>
+<p data-install-help></p>
+<button type="button" class="primary" data-install-button hidden>Установить HyperPanel</button>
+<dl class="key-list" data-install-steps>
+<dt>Chrome и Edge</dt><dd>Открой меню браузера и выбери установку сайта как приложения.</dd>
+<dt>Safari на iPhone и iPad</dt><dd>Нажми «Поделиться» → «На экран Домой».</dd>
+<dt>Safari на Mac</dt><dd>Открой «Файл» → «Добавить в Dock».</dd>
+</dl>
+</section>
+<section id="desktop-build" class="card app-install" aria-labelledby="desktop-build-title" hidden>
+<h2 id="desktop-build-title">HyperPanel Client</h2>
+<p>Скачай приложение для Mac или исходники клиента на GitHub.</p>
+<a class="button primary" id="desktop-source" href="https://github.com/ArtyomMedved/HyperPanel-Client/releases">Версии клиента</a>
+<p id="desktop-source-help" class="muted" hidden>Открой панель по HTTPS через Tailscale, чтобы скачать ZIP.</p>
+<a href="https://v2.tauri.app/start/prerequisites/">Зависимости сборки Tauri</a>
+<details data-build-platform="windows">
+<summary>Windows</summary>
+<p>Установи Rust, Visual Studio Build Tools с компонентами C++ и Windows SDK, а также WebView2.</p>
+<pre><code>cargo install tauri-cli --version "^2" --locked
+cargo tauri build --bundles nsis</code></pre>
+<button type="button" data-copy-build>Скопировать команды</button>
+<p>Запусти установщик <code>.exe</code> из папки <code>target/release/bundle/nsis</code>.</p>
+</details>
+<details data-build-platform="mac">
+<summary>macOS</summary>
+<p>Установи Rust и Xcode Command Line Tools (<code>xcode-select --install</code>).</p>
+<pre><code>cargo install tauri-cli --version "^2" --locked
+cargo tauri build --bundles app</code></pre>
+<button type="button" data-copy-build>Скопировать команды</button>
+<p>Открой приложение из <code>target/release/bundle/macos</code> или перемести его в «Программы».</p>
+</details>
+<details data-build-platform="linux">
+<summary>Linux · Debian / Ubuntu</summary>
+<p>Установи Rust и зависимости Tauri для своего дистрибутива, включая WebKitGTK 4.1.</p>
+<pre><code>cargo install tauri-cli --version "^2" --locked
+cargo tauri build --bundles deb</code></pre>
+<button type="button" data-copy-build>Скопировать команды</button>
+<p>Установи созданный пакет <code>.deb</code> из папки <code>target/release/bundle/deb</code>.</p>
+</details>
+<p data-build-feedback role="status" hidden></p>
+<a href="/vms">Открыть виртуальные машины</a>
+</section>
+<p class="status muted" id="status" role="status">Загружаем данные…</p>
+</main>
+</div>
+</body></html>

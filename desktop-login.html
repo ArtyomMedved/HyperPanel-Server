@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Вход в HyperPanel</title>
+<link rel="stylesheet" href="/desktop/screen.css">
+</head>
+<body>
+<main class="screen">
+<div class="brand"><span aria-hidden="true">▰</span> HyperPanel</div>
+<h1>Вход в панель</h1>
+<p>Используй те же данные, что и при входе через браузер.</p>
+{{message}}
+<form action="/desktop/login" method="post">
+<label for="username">Логин</label>
+<input id="username" name="username" value="hyperpanel" autocomplete="username" maxlength="64" required>
+<label for="password">Пароль</label>
+<input id="password" type="password" name="password" autocomplete="current-password" maxlength="256" autofocus required>
+<button type="submit">Войти</button>
+</form>
+<p class="foot">HyperPanel · Tailscale</p>
+</main>
+</body>
+</html>

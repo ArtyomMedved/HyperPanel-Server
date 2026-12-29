@@ -124,11 +124,31 @@ class Setup : Form {
         foreach(string key in new[]{"Install.ps1","Configure.ps1","rtc/hp-rtc.exe","scripts/HyperPanelService.cs","server.mjs"})
             if(!File.Exists(Path.Combine(dest,key)))throw new InvalidDataException(key);
     }
+    static void CheckRuntime(bool powershell,bool required){
+        string path=powershell?shell:node;
+        string name=powershell?"PowerShell 7.4+":"Node.js 24+";
+        if(!File.Exists(path)){
+            if(!required)return;
+            throw new InvalidOperationException("Для продолжения установите "+name+" в стандартную папку.");
+        }
+        string output;
+        try{output=Run(path,"--version",null,15000);}
+        catch(Exception ex){throw new InvalidOperationException("Не удалось запустить "+name+". Проверьте установку.",ex);}
+        InstallPlan.RequireVersion(powershell,output);
+        if(!powershell){
+            try{Run(path,"-e \"require('node:sqlite')\"",null,15000);}
+            catch(Exception ex){throw new InvalidOperationException("Нужен Node.js 24+ с поддержкой SQLite. Проверьте установку Node.js.",ex);}
+        }
+    }
+
     string Install(string letter,bool desktop,string password){
         string options=InstallPlan.Options(resume,File.Exists(target+@"\State\setup.pending"),
             Directory.Exists(target)||File.Exists(target),
             !resume && (Directory.Exists(letter+@":\HyperPanelData")||File.Exists(letter+@":\HyperPanelData")),
             letter,desktop);
+        Progress("Проверка PowerShell и Node.js…");
+        CheckRuntime(true,resume);
+        CheckRuntime(false,resume);
         folder=Path.Combine(root,"HyperPanelSetup-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try{
@@ -145,6 +165,8 @@ class Setup : Form {
                 }
                 Package("PowerShell 7","https://github.com/PowerShell/PowerShell/releases/download/v7.6.11/PowerShell-7.6.11-win-x64.msi","630c66f5d33cc658b30a3d1df597da9a02324a8704f4a912d20a99a09ab9db87",shell);
                 Package("Node.js","https://nodejs.org/dist/v24.24.0/node-v24.24.0-x64.msi","50f26ad6f4edf20c2e85800d344addc9c8173b174c2920cb926d4514282622c6",node);
+                CheckRuntime(true,true);
+                CheckRuntime(false,true);
                 Package("Tailscale","https://pkgs.tailscale.com/stable/tailscale-setup-1.106.6-amd64.msi","9b7bef47bc3b6eb717118fc591413321eb0737c59b801c5347ec71dd25cab38b",ts);
             }
             Progress("Войдите в Tailscale через значок на панели задач. Если откроется браузер, подтвердите доступ. Ожидание до 5 минут…");

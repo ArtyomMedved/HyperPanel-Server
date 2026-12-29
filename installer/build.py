@@ -7,6 +7,9 @@ out=base/'dist'
 out.mkdir(exist_ok=True)
 exe=out/'HyperPanel-Server-0.3.0-beta.2-Setup.exe'
 with tempfile.TemporaryDirectory() as tmp:
+    checks=Path(tmp)/'PlanTests.exe'
+    sp.run(['mcs','-sdk:4.6.2','-out:'+str(checks),'installer/InstallPlan.cs','installer/PlanTests.cs'],check=True)
+    sp.run(['mono',checks],check=True)
     rtc=Path(tmp)/'hp-rtc.exe'
     sp.run(['go','build','-trimpath','-buildvcs=false','-o',rtc,'.'],cwd='rtc',
            env=dict(os.environ,GOOS='windows',GOARCH='amd64',CGO_ENABLED='0'),check=True)
@@ -21,7 +24,7 @@ with tempfile.TemporaryDirectory() as tmp:
     sp.run(['mcs','-sdk:4.6.2','-platform:x64','-target:winexe','-optimize+',
         '-r:System.Drawing','-r:System.Windows.Forms','-r:System.IO.Compression',
         '-r:System.IO.Compression.FileSystem','-win32icon:installer/setup.ico',
-        '-resource:'+str(package)+',server.zip','-out:'+str(exe),'installer/Setup.cs'],check=True)
+        '-resource:'+str(package)+',server.zip','-out:'+str(exe),'installer/Setup.cs','installer/InstallPlan.cs'],check=True)
     sp.run(['mono',exe,'--check'],check=True)
 digest=hashlib.sha256(exe.read_bytes()).hexdigest()
 Path(str(exe)+'.sha256').write_text(digest+'  '+exe.name+'\n')

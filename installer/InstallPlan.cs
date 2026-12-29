@@ -3,8 +3,33 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 
+internal enum SetupStep { Install, Resume, Enable, Restart, Retry, Blocked }
+
 internal static class InstallPlan {
-    internal static string Run(string root,string exe,string args,string input=null,int timeout=180000){
+    internal static SetupStep Preflight(bool pending,Func<string> read,bool installed=false){
+        if(pending)return SetupStep.Resume;
+        if(installed)return SetupStep.Blocked;
+        string state;
+        try{state=read();}
+        catch(Exception){return SetupStep.Retry;}
+        switch(state){
+            case "Enabled": return SetupStep.Install;
+            case "Disabled": return SetupStep.Enable;
+            case "EnablePending":
+            case "DisablePending": return SetupStep.Restart;
+            default: return SetupStep.Retry;
+        }
+    }
+
+    // Recheck on click. Another installer or Windows Update may have changed the state.
+    internal static SetupStep EnableHyperV(bool pending,Func<string> read,Action enable,bool installed=false){
+        var step=Preflight(pending,read,installed);
+        if(step!=SetupStep.Enable)return step;
+        enable();
+        return SetupStep.Restart;
+    }
+
+    internal static string Run(string root,string exe,string args,string input=null,int timeout=180000,bool allowRestartRequired=false){
         var info=new ProcessStartInfo(exe,args){
             CreateNoWindow=true,UseShellExecute=false,RedirectStandardInput=true,
             RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,
@@ -15,6 +40,7 @@ internal static class InstallPlan {
             if(input!=null)p.StandardInput.WriteLine(input);
             p.StandardInput.Close();
             if(!p.WaitForExit(timeout)){p.Kill();throw new Exception("Превышено время ожидания "+Path.GetFileName(exe));}
+            if(p.ExitCode==3010 && allowRestartRequired)return output.Result.Trim();
             if(p.ExitCode==3010)throw new Exception("Перезагрузите Windows и снова откройте мастер.");
             if(p.ExitCode!=0){
                 string error=errors.Result.Trim();

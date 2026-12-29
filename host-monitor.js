@@ -70,9 +70,15 @@
     const grid = add(parent,'div','','grid host-monitor-grid')
     const processes=card(parent,'Процессы')
     processes.hidden=true
-    const label=add(processes,'label','Сортировка ')
+    const controls=add(processes,'div','','row')
+    const label=add(controls,'label','Сортировка ')
     const order=add(label,'select')
     for (const [value,title] of [['cpu','CPU'],['memory','Память'],['io','Ввод и вывод']]) order.append(new Option(title,value))
+    const count=add(controls,'span','','muted')
+    const toggle=add(controls,'button')
+    toggle.type='button'
+    let expanded=false
+    toggle.onclick=()=>{expanded=!expanded;drawProcesses()}
     const wrap=add(processes,'div','','table-wrap')
     const table=add(wrap,'table','','table')
     const head=add(add(table,'thead'),'tr')
@@ -83,9 +89,15 @@
 
     function drawProcesses() {
       rows.replaceChildren()
-      const sorted=[...(latest?.processes || [])].sort((a,b)=>(b[order.value]??-1)-(a[order.value]??-1)).slice(0,15)
+      const sorted=[...(latest?.processes || [])].sort((a,b)=>
+        (b[order.value]??-1)-(a[order.value]??-1) || a.pid-b.pid)
+      const visible=expanded ? sorted : sorted.slice(0,15)
       processes.hidden=!sorted.length
-      for(const proc of sorted){
+      count.textContent='Показано '+visible.length+' из '+sorted.length+' в замере'
+      toggle.hidden=sorted.length<=15
+      toggle.textContent=expanded?'Показать первые 15':'Показать все из замера'
+      toggle.setAttribute('aria-expanded',String(expanded && !toggle.hidden))
+      for(const proc of visible){
         const row=add(rows,'tr')
         for(const cell of [proc.name,String(proc.pid),percent(proc.cpu),gib(proc.memory),rate(proc.io)]) add(row,'td',cell)
       }

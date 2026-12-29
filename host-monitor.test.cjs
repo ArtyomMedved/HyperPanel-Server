@@ -67,8 +67,48 @@ async function test(engine){
     })
     assert.equal(await cpu.textContent(),'40%')
     assert.deepEqual(await page.evaluate(()=>window.memory),[25*2**20,35*2**20,40*2**20])
+    await page.evaluate(()=>{
+      const sample={time:1800000000000,cpu:{load:10,logical:[10]},memory:{available:42},
+        processes:[],gpus:[],engines:[],disks:[],network:[]}
+      window.refreshList=async length=>{
+        sample.processes=Array.from({length},(_,i)=>({
+          pid:i+1,name:'P'+(i+1),cpu:i,memory:length-i,io:i===3?100:0
+        })).reverse()
+        await window.nextPoll()
+      }
+      window.fetch=async()=>Response.json(sample)
+      const target=document.querySelector('main')
+      target.replaceChildren()
+      window.mountHostMonitor(target,()=>{},2**30)
+    })
+    const refresh=n=>page.evaluate(n=>window.refreshList(n),n)
+    const toggle=page.locator('main button')
+    const names=()=>page.locator('tbody td:first-child').allTextContents()
+    await refresh(22)
+    assert.equal((await names()).length,15)
+    assert.equal((await names())[0],'P22')
+    await page.locator('select').selectOption('memory')
+    assert.equal((await names())[0],'P1')
+    await toggle.click()
+    assert.equal((await names()).length,22)
+    assert.equal(await toggle.getAttribute('aria-expanded'),'true')
+    await page.locator('select').selectOption('io')
+    assert.deepEqual((await names()).slice(0,3),['P4','P1','P2'])
+    await refresh(19)
+    assert.equal((await names()).length,19)
+    assert.equal((await names())[0],'P4')
+    await refresh(0)
+    assert(await toggle.isHidden())
+    await refresh(15)
+    assert(await toggle.isHidden())
+    await refresh(90)
+    assert.equal((await names()).length,90)
+    await toggle.click()
+    assert.equal((await names()).length,15)
+    assert.equal(await toggle.getAttribute('aria-expanded'),'false')
+    assert.match(await page.locator('main').textContent(),/15 из 90 в замере/)
     assert.deepEqual(errors,[])
-    console.log(engine.name(),'monitor recovery OK')
+    console.log(engine.name(),'monitor recovery and process sorting OK')
   }finally{await browser.close()}
 }
 ;(async()=>{for(const engine of [webkit,chromium])await test(engine)})().catch(err=>{console.error(err);process.exitCode=1})

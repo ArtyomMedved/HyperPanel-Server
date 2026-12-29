@@ -1,0 +1,37 @@
+name: HyperPanel Server checks
+on:
+  push:
+    branches: [main, develop, 'codex/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node desktop-auth.test.mjs
+      - run: node monitoring.test.mjs
+      - run: node rtc-input.test.mjs
+      - name: Parse PowerShell and compile service
+        shell: pwsh
+        run: |
+          Get-ChildItem -Recurse -Filter *.ps1 | ForEach-Object {
+            $errors = $null
+            $null = [Management.Automation.Language.Parser]::ParseFile($_.FullName,[ref]$null,[ref]$errors)
+            if ($errors) { throw ($errors | Out-String) }
+          }
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 /r:System.ServiceProcess.dll "/out:$env:RUNNER_TEMP\HyperPanelService.exe" scripts\HyperPanelService.cs
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: rtc/go.mod
+          cache-dependency-path: rtc/go.sum
+      - run: go build -trimpath -o hp-rtc.exe .
+        working-directory: rtc

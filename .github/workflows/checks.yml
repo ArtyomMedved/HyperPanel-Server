@@ -29,6 +29,13 @@ jobs:
             if ($errors) { throw ($errors | Out-String) }
           }
           & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:exe /platform:x64 /r:System.ServiceProcess.dll "/out:$env:RUNNER_TEMP\HyperPanelService.exe" scripts\HyperPanelService.cs
+      - name: Check installer transitions on Windows
+        shell: pwsh
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $compiler /nologo /platform:x64 /out:PlanTests.exe installer\InstallPlan.cs installer\PlanTests.cs
+          if ($LASTEXITCODE) { throw 'Installer test build failed' }
+          .\PlanTests.exe
       - uses: actions/setup-go@v5
         with:
           go-version-file: rtc/go.mod

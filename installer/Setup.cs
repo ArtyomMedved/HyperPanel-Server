@@ -51,7 +51,7 @@ class Setup : Form {
         Place(pass,32,214,287,32,""); Place(again,335,214,290,32,"");
         pass.UseSystemPasswordChar=again.UseSystemPasswordChar=true;
         pass.MaxLength=again.MaxLength=128;
-        Line(248,"Введите пароль дважды. Он понадобится для входа с Mac.").ForeColor=Color.LightSteelBlue;
+        Line(248,"Повторите пароль. Он нужен для входа с Windows или Mac.").ForeColor=Color.LightSteelBlue;
         Place(drive,32,286,590,34,""); drive.DropDownStyle=ComboBoxStyle.DropDownList;
         foreach(var d in DriveInfo.GetDrives()){
             try { if(d.DriveType==DriveType.Fixed && d.IsReady && d.DriveFormat=="NTFS")
@@ -162,7 +162,7 @@ class Setup : Form {
             string host=result.Split('\n').Last().Trim();
             if(!System.Text.RegularExpressions.Regex.IsMatch(host,@"^[a-z0-9.-]+\.ts\.net$"))throw new Exception("Не удалось подтвердить адрес сервера.");
             done=true; pass.Clear();again.Clear();
-            message.Text="Сервер готов. Скопируйте адрес в HyperPanel на Mac и войдите с паролем панели.";
+            message.Text="Скопируйте адрес в клиент HyperPanel для Windows или Mac.";
             var address=Place(new TextBox(),32,414,590,30,host);address.ReadOnly=true;address.BringToFront();
             go.Text="Готово";
         }catch(Exception ex){

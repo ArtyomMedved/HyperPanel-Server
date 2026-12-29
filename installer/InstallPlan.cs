@@ -1,6 +1,21 @@
 using System;
 
 internal static class InstallPlan {
+    internal static string RequireVersion(bool powershell,string output){
+        string name=powershell?"PowerShell":"Node.js";
+        string prefix=powershell?"PowerShell ":"v";
+        Version minimum=powershell?new Version(7,4):new Version(24,0);
+        string value=(output??"").Trim();
+        Version version;
+        if(!value.StartsWith(prefix,StringComparison.Ordinal) ||
+            !Version.TryParse(value.Substring(prefix.Length),out version) ||
+            version.Build<0 || version.Revision>=0 || value!=prefix+version.ToString())
+            throw new InvalidOperationException("Не удалось определить версию "+name+". Установите стабильную версию "+minimum+" или новее.");
+        if(version<minimum)
+            throw new InvalidOperationException("Обнаружен "+name+" "+version+". Обновите "+name+" до "+minimum+" или новее и снова откройте мастер.");
+        return version.ToString();
+    }
+
     // Resume uses the installed configuration. Never reuse the contents of the disabled fields.
     internal static string Options(bool resume,bool pending,bool installed,bool occupied,string disk,bool desktop){
         if(resume!=pending)

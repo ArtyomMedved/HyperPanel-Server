@@ -618,19 +618,26 @@ function historyPage(){
   const range=choices(get('actions'),'Период',[['Час',1],['Сутки',24],['Неделя',168],['30 дней',720]],'24')
   const summary=node(content,'p','','muted')
   const grid=node(content,'section','','grid')
-  let revision=0
+  let revision=0,displayedHours
   async function draw(){
     const current=++revision
+    const hours=Number(range.value)
+    if(displayedHours!==hours){
+      displayedHours=undefined
+      grid.replaceChildren()
+      summary.textContent='Загружаем историю…'
+    }
+    status('')
+    grid.setAttribute('aria-busy','true')
     try{
-      const hours=Number(range.value)
       const {rows,step,asOf}=await request('/api/host/history?hours='+hours,undefined,'GET')
       if(revision!==current)return
-      grid.replaceChildren()
-      summary.textContent=rows.length?'Замеров за период — '+rows.reduce((n,r)=>n+r.n,0)+'. Средние за '+step/60000+' мин. Пропуски означают отсутствие данных.':'Ожидание первого замера…'
+      const next=document.createDocumentFragment()
+      const description=rows.length?'Замеров за период — '+rows.reduce((n,r)=>n+r.n,0)+'. Средние за '+step/60000+' мин. Пропуски означают отсутствие данных.':'Ожидание первого замера…'
       const end=Math.floor((Number.isFinite(asOf)?asOf:Date.now())/step)*step
       for(const [key,title,unit,scale] of [['cpu','Процессор','%',1],['ram','Доступная память','ГиБ',2**30],['gpu','Видеокарта','%',1],['temperature','Температура GPU','°C',1],['read','Чтение дисков','МиБ/с',2**20],['write','Запись дисков','МиБ/с',2**20],['received','Приём сети','МиБ/с',2**20],['sent','Передача сети','МиБ/с',2**20]]){
         const points=rows.filter(r=>Number.isFinite(r[key]))
-        const card=node(grid,'article','','card')
+        const card=node(next,'article','','card')
         node(card,'h2',title)
         if(!points.length){node(card,'p','Нет замеров');continue}
         const peak=Math.max(...points.map(r=>r[key+'Peak']))
@@ -654,8 +661,16 @@ function historyPage(){
         }
         canvas.onpointerleave=()=>show(points.at(-1))
       }
-      status('')
-    }catch(e){status(e.message,true)}
+      grid.replaceChildren(next)
+      displayedHours=hours
+      summary.textContent=description
+    }catch(e){
+      if(revision!==current)return
+      if(displayedHours===undefined)summary.textContent='Не удалось загрузить историю. Нажми «Обновить».'
+      status((displayedHours===hours?'Показаны данные предыдущего обновления. ':'')+e.message,true)
+    }finally{
+      if(revision===current)grid.removeAttribute('aria-busy')
+    }
   }
   range.onchange=draw
   button(get('actions'),'Обновить',draw)

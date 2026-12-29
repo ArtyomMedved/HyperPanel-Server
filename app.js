@@ -1,7 +1,17 @@
 'use strict';
 
 window.panelFileSize = bytes => bytes ? (bytes/2**20).toLocaleString('ru',{maximumFractionDigits:2})+' МиБ' : '0 Б'
-window.confirmPanelPurge = plan => {
+window.confirmPanelPurge = (plan,id,registered) => {
+  const text = value => typeof value==='string' && value.trim().length>0
+  const size = value => Number.isSafeInteger(value) && value>=0
+  if (!text(id) || !text(plan?.id) || plan.id.toLowerCase()!==id.toLowerCase() ||
+      typeof registered!=='boolean' || plan.registered!==registered)
+    throw Error('Состояние ВМ изменилось. Обнови страницу и проверь выбранную ВМ.')
+  if (!text(plan.name) || !Array.isArray(plan.files) || !Array.isArray(plan.kept) ||
+      !plan.kept.every(text) || !plan.files.every(f=>text(f?.path) && size(f.bytes)) ||
+      !size(plan.bytes) || plan.files.reduce((sum,f)=>sum+f.bytes,0)!==plan.bytes ||
+      !text(plan.token) || !/^[A-F0-9]{64}$/.test(plan.token))
+    throw Error('Не удалось проверить список файлов. Обнови страницу и повтори проверку.')
   const action = plan.registered ? 'Полностью удалить ВМ' : 'Удалить остатки ВМ'
   const files = plan.files.map(f=>f.path+' ('+window.panelFileSize(f.bytes)+')')
   return window.confirmPanelAction([

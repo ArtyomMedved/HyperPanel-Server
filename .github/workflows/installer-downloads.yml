@@ -1,0 +1,39 @@
+name: Installer HTTPS downloads
+on:
+  pull_request:
+    paths:
+      - 'installer/Setup.cs'
+      - 'installer/PackageDownload.cs'
+      - 'installer/build.py'
+      - '.github/workflows/installer-downloads.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Exercise WebClient in the x64 installer process without UAC or MSI execution
+        shell: pwsh
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          $exe = "$env:RUNNER_TEMP\Setup.exe"
+          & $compiler /nologo /codepage:65001 /target:winexe /platform:x64 "/out:$exe" /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll installer\Setup.cs installer\InstallPlan.cs installer\PackageDownload.cs
+          if ($LASTEXITCODE) { throw 'Installer build failed' }
+          $out = "$env:RUNNER_TEMP\download-out.txt"
+          $err = "$env:RUNNER_TEMP\download-err.txt"
+          $process = Start-Process -FilePath $exe -ArgumentList '--check-downloads' -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -Wait
+          $lines = Get-Content $out
+          $lines
+          Get-Content $err
+          if ($process.ExitCode -ne 0) { throw 'MSI download or verification failed' }
+          if ($lines -notcontains 'Framework: .NETFramework,Version=v4.7.1' -or $lines -notcontains 'SecurityProtocol: SystemDefault') {
+            throw 'Unexpected .NET Framework or TLS defaults'
+          }
+          foreach ($name in 'PowerShell 7','Node.js','Tailscale') {
+            if ($lines -notcontains "$name SHA-256 OK") { throw "Missing verification for $name" }
+          }

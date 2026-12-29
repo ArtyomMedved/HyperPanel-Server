@@ -6,11 +6,12 @@ using System.Drawing;
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Security.Principal;
-using System.Security.Cryptography;
+using System.Runtime.Versioning;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 using System.Linq;
+[assembly: TargetFramework(".NETFramework,Version=v4.7.1")]
 [assembly: AssemblyTitle("HyperPanel Server Setup")]
 [assembly: AssemblyVersion("0.3.0.2")]
 [assembly: AssemblyInformationalVersion("0.3.0-beta.2")]
@@ -80,16 +81,14 @@ class Setup : Form {
     static string Run(string exe,string args,string input=null,int timeout=180000){
         return InstallPlan.Run(root,exe,args,input,timeout);
     }
-    static string Hash(string file){
-        using(var h=SHA256.Create())using(var f=File.OpenRead(file))
-            return BitConverter.ToString(h.ComputeHash(f)).Replace("-","").ToLowerInvariant();
-    }
-    void Package(string name,string url,string digest,string path){
+    static readonly PackageDownload shellMsi=new PackageDownload("PowerShell 7","https://github.com/PowerShell/PowerShell/releases/download/v7.6.11/PowerShell-7.6.11-win-x64.msi","630c66f5d33cc658b30a3d1df597da9a02324a8704f4a912d20a99a09ab9db87");
+    static readonly PackageDownload nodeMsi=new PackageDownload("Node.js","https://nodejs.org/dist/v24.24.0/node-v24.24.0-x64.msi","50f26ad6f4edf20c2e85800d344addc9c8173b174c2920cb926d4514282622c6");
+    static readonly PackageDownload tsMsi=new PackageDownload("Tailscale","https://pkgs.tailscale.com/stable/tailscale-setup-1.106.6-amd64.msi","9b7bef47bc3b6eb717118fc591413321eb0737c59b801c5347ec71dd25cab38b");
+    void Package(PackageDownload package,string path){
         if(File.Exists(path))return;
+        string name=package.Name;
         Progress("Загрузка и проверка "+name+"…");
-        string file=Path.Combine(folder,Path.GetFileName(url));
-        using(var web=new WebClient())web.DownloadFile(url,file);
-        if(Hash(file)!=digest)throw new Exception("Не совпала контрольная сумма "+name+". Установка остановлена.");
+        string file=package.Download(folder);
         Progress("Установка "+name+"…");
         Run(sys+@"\msiexec.exe","/i \""+file+"\" /quiet /norestart",null,900000);
         if(!File.Exists(path))throw new Exception("Не найден "+path+". Проверьте путь установки "+name+".");
@@ -133,16 +132,16 @@ class Setup : Form {
                     }
                     throw new Exception("Перезагрузите Windows и снова откройте мастер. Для Hyper-V нужна виртуализация в UEFI.");
                 }
-                Package("PowerShell 7","https://github.com/PowerShell/PowerShell/releases/download/v7.6.11/PowerShell-7.6.11-win-x64.msi","630c66f5d33cc658b30a3d1df597da9a02324a8704f4a912d20a99a09ab9db87",shell);
-                Package("Node.js","https://nodejs.org/dist/v24.24.0/node-v24.24.0-x64.msi","50f26ad6f4edf20c2e85800d344addc9c8173b174c2920cb926d4514282622c6",node);
+                Package(shellMsi,shell);
+                Package(nodeMsi,node);
                 CheckRuntime(true,true);
                 CheckRuntime(false,true);
-                Package("Tailscale","https://pkgs.tailscale.com/stable/tailscale-setup-1.106.6-amd64.msi","9b7bef47bc3b6eb717118fc591413321eb0737c59b801c5347ec71dd25cab38b",ts);
+                Package(tsMsi,ts);
             }
             Progress("Войдите в Tailscale через значок на панели задач. Если откроется браузер, подтвердите доступ. Ожидание до 5 минут…");
             return Run(shell,"-NoLogo -NoProfile -NonInteractive -File \""+folder+"\\Configure.ps1\""+options,
                 resume?null:Convert.ToBase64String(Encoding.UTF8.GetBytes(password)),420000);
-        }finally{try{Directory.Delete(folder,true);}catch(IOException){}}
+        }finally{try{Directory.Delete(folder,true);}catch(IOException){}catch(UnauthorizedAccessException){}}
     }
     async void Start(object sender,EventArgs e){
         if(done){Close();return;}
@@ -169,7 +168,32 @@ class Setup : Form {
             pass.Enabled=again.Enabled=drive.Enabled=agent.Enabled=!resume; go.Text="Повторить";
         }finally{working=false;go.Enabled=true;bar.Style=ProgressBarStyle.Blocks;bar.Value=done?100:0;}
     }
+    // Use this executable's own framework defaults, without elevation or MSI execution.
+    static int CheckDownloads(){
+        Console.WriteLine("Framework: "+AppDomain.CurrentDomain.SetupInformation.TargetFrameworkName);
+        Console.WriteLine("SecurityProtocol: "+ServicePointManager.SecurityProtocol);
+        string tmp=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
+        try{
+            Directory.CreateDirectory(tmp);
+            foreach(var package in new[]{shellMsi,nodeMsi,tsMsi}){
+                package.Download(tmp);
+                Console.WriteLine(package.Name+" SHA-256 OK");
+            }
+            return 0;
+        }catch(InvalidOperationException ex){
+            Console.Error.WriteLine(ex.Message);
+            return 1;
+        }catch(Exception){
+            Console.Error.WriteLine("Не удалось выполнить проверку загрузки MSI.");
+            return 1;
+        }finally{
+            try{if(Directory.Exists(tmp))Directory.Delete(tmp,true);}
+            catch(IOException){Console.Error.WriteLine("Не удалось удалить временные файлы.");}
+            catch(UnauthorizedAccessException){Console.Error.WriteLine("Не удалось удалить временные файлы.");}
+        }
+    }
     [STAThread] static int Main(string[] args){
+        if(args.Length==1 && args[0]=="--check-downloads")return CheckDownloads();
         if(args.Length==1 && args[0]=="--check"){
             string tmp=Path.Combine(Path.GetTempPath(),Guid.NewGuid().ToString("N"));
             try{Extract(tmp);return 0;}finally{if(Directory.Exists(tmp))Directory.Delete(tmp,true);}

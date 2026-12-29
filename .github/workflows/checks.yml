@@ -36,6 +36,13 @@ jobs:
           & $compiler /nologo /platform:x64 /out:PlanTests.exe installer\InstallPlan.cs installer\PlanTests.cs
           if ($LASTEXITCODE) { throw 'Installer test build failed' }
           .\PlanTests.exe
+      - name: Test MSI download and checksum errors without installing packages
+        shell: pwsh
+        run: |
+          $compiler = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+          & $compiler /nologo /codepage:65001 /platform:x64 /out:DownloadTests.exe installer\PackageDownload.cs installer\DownloadTests.cs
+          if ($LASTEXITCODE) { throw 'Download test build failed' }
+          .\DownloadTests.exe
       - uses: actions/setup-go@v5
         with:
           go-version-file: rtc/go.mod

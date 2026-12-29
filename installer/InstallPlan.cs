@@ -1,6 +1,47 @@
 using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
 
 internal static class InstallPlan {
+    internal static string Run(string root,string exe,string args,string input=null,int timeout=180000){
+        var info=new ProcessStartInfo(exe,args){
+            CreateNoWindow=true,UseShellExecute=false,RedirectStandardInput=true,
+            RedirectStandardOutput=true,RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,
+            StandardErrorEncoding=Encoding.UTF8,WorkingDirectory=root
+        };
+        using(var p=Process.Start(info)){
+            var output=p.StandardOutput.ReadToEndAsync(); var errors=p.StandardError.ReadToEndAsync();
+            if(input!=null)p.StandardInput.WriteLine(input);
+            p.StandardInput.Close();
+            if(!p.WaitForExit(timeout)){p.Kill();throw new Exception("Превышено время ожидания "+Path.GetFileName(exe));}
+            if(p.ExitCode==3010)throw new Exception("Перезагрузите Windows и снова откройте мастер.");
+            if(p.ExitCode!=0){
+                string error=errors.Result.Trim();
+                if(error.Length>550)error=error.Substring(0,550);
+                throw new Exception(Path.GetFileName(exe)+" ("+p.ExitCode+") "+error);
+            }
+            return output.Result.Trim();
+        }
+    }
+
+    internal static string CheckRuntime(string root,string path,bool powershell,bool required){
+        string name=powershell?"PowerShell 7.4+":"Node.js 24+";
+        if(!File.Exists(path)){
+            if(!required)return null;
+            throw new InvalidOperationException("Для продолжения установите "+name+" в стандартную папку.");
+        }
+        string output;
+        try{output=Run(root,path,"--version",null,15000);}
+        catch(Exception ex){throw new InvalidOperationException("Не удалось запустить "+name+". Проверьте установку.",ex);}
+        string version=RequireVersion(powershell,output);
+        if(!powershell){
+            try{Run(root,path,"-e \"require('node:sqlite')\"",null,15000);}
+            catch(Exception ex){throw new InvalidOperationException("Нужен Node.js 24+ с поддержкой SQLite. Проверьте установку Node.js.",ex);}
+        }
+        return version;
+    }
+
     internal static string RequireVersion(bool powershell,string output){
         string name=powershell?"PowerShell":"Node.js";
         string prefix=powershell?"PowerShell ":"v";

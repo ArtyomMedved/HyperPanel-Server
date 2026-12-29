@@ -247,8 +247,7 @@ async function purgeVM(id,orphan=false) {
   try {
     const base='/api/vms/'+encodeURIComponent(id)+'/'
     const plan=await request(base+'purgePreview',undefined,'GET')
-    if(plan.registered===orphan)throw Error('Состояние ВМ изменилось. Обнови страницу.')
-    if(!await window.confirmPanelPurge(plan))return
+    if(!await window.confirmPanelPurge(plan,id,!orphan))return
     status('Удаляем выбранные файлы…')
     const [result]=await request(base+(orphan?'cleanup':'purge'),{token:plan.token})
     await load()

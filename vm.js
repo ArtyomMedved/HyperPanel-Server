@@ -148,8 +148,7 @@ function render(details) {
       busy=true
       try{
         const plan=await request('purgePreview',undefined,'GET')
-        if(!plan.registered)throw Error('Обнови список ВМ.')
-        if(!await window.confirmPanelPurge(plan))return
+        if(!await window.confirmPanelPurge(plan,id,true))return
         await request('purge',{token:plan.token})
         location.assign('/vms')
       }catch(error){status(error.message,true)}

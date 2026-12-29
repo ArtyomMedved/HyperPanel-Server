@@ -125,8 +125,10 @@ class Setup : Form {
             if(!File.Exists(Path.Combine(dest,key)))throw new InvalidDataException(key);
     }
     string Install(string letter,bool desktop,string password){
-        if(!resume && (Directory.Exists(target)||Directory.Exists(letter+@":\HyperPanelData")))
-            throw new Exception("Папка сервера или данных уже существует. Выберите свободный диск. Обновление поверх установленной версии не поддерживается.");
+        string options=InstallPlan.Options(resume,File.Exists(target+@"\State\setup.pending"),
+            Directory.Exists(target)||File.Exists(target),
+            !resume && (Directory.Exists(letter+@":\HyperPanelData")||File.Exists(letter+@":\HyperPanelData")),
+            letter,desktop);
         folder=Path.Combine(root,"HyperPanelSetup-"+Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
         try{
@@ -146,7 +148,8 @@ class Setup : Form {
                 Package("Tailscale","https://pkgs.tailscale.com/stable/tailscale-setup-1.106.6-amd64.msi","9b7bef47bc3b6eb717118fc591413321eb0737c59b801c5347ec71dd25cab38b",ts);
             }
             Progress("Войдите в Tailscale через значок на панели задач. Если откроется браузер, подтвердите доступ. Ожидание до 5 минут…");
-            return Run(shell,"-NoLogo -NoProfile -NonInteractive -File \""+folder+"\\Configure.ps1\" -Drive "+letter+(desktop?" -Desktop":"")+(resume?" -Resume":""),Convert.ToBase64String(Encoding.UTF8.GetBytes(password)),420000);
+            return Run(shell,"-NoLogo -NoProfile -NonInteractive -File \""+folder+"\\Configure.ps1\""+options,
+                resume?null:Convert.ToBase64String(Encoding.UTF8.GetBytes(password)),420000);
         }finally{try{Directory.Delete(folder,true);}catch(IOException){}}
     }
     async void Start(object sender,EventArgs e){
@@ -154,7 +157,9 @@ class Setup : Form {
         if(!resume && (drive.SelectedIndex<0||pass.Text.Length<20||String.IsNullOrWhiteSpace(pass.Text)||pass.Text!=again.Text)){
             message.Text="Выберите диск NTFS и дважды введите одинаковый пароль от 20 символов.";return;
         }
-        var letter=drive.Text.Substring(0,1);var desktop=agent.Checked;var password=pass.Text;
+        var letter=resume?"":drive.Text.Substring(0,1);
+        var desktop=!resume && agent.Checked;
+        var password=resume?null:pass.Text;
         working=true; go.Enabled=pass.Enabled=again.Enabled=drive.Enabled=agent.Enabled=false;
         bar.Style=ProgressBarStyle.Marquee;
         try{

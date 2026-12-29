@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 static class PlanTests {
     static int checks;
     static void Check(bool test){checks++;if(!test)throw new Exception("Unexpected installation plan");}
@@ -25,6 +26,23 @@ static class PlanTests {
         Refuses(()=>InstallPlan.RequireVersion(true,""),"определить");
         Refuses(()=>InstallPlan.RequireVersion(false,"v24.0.0\nextra"),"определить");
         Refuses(()=>InstallPlan.RequireVersion(true,"v24.0.0"),"определить");
+        string root=AppDomain.CurrentDomain.BaseDirectory;
+        string missing=Path.Combine(root,Guid.NewGuid().ToString("N")+".exe");
+        Check(InstallPlan.CheckRuntime(root,missing,true,false)==null);
+        Check(InstallPlan.CheckRuntime(root,missing,false,false)==null);
+        Refuses(()=>InstallPlan.CheckRuntime(root,missing,true,true),"PowerShell 7.4+");
+        Refuses(()=>InstallPlan.CheckRuntime(root,missing,false,true),"Node.js 24+");
+
+        // Test the runner's tools without installing packages or touching the service.
+        if(Environment.OSVersion.Platform==PlatformID.Win32NT &&
+           Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true"){
+            string shell=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+                                      @"PowerShell\7\pwsh.exe");
+            string node=InstallPlan.Run(root,shell,
+                "-NoProfile -NonInteractive -Command \"(Get-Command node.exe -CommandType Application | Select-Object -First 1).Source\"",null,15000);
+            Console.WriteLine("PowerShell "+InstallPlan.CheckRuntime(root,shell,true,true));
+            Console.WriteLine("Node.js "+InstallPlan.CheckRuntime(root,node,false,true)+" with SQLite");
+        }
         Console.WriteLine(checks+" installer checks passed");
     }
 }

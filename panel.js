@@ -624,11 +624,11 @@ function historyPage(){
     const current=++revision
     try{
       const hours=Number(range.value)
-      const {rows,step}=await request('/api/host/history?hours='+hours,undefined,'GET')
+      const {rows,step,asOf}=await request('/api/host/history?hours='+hours,undefined,'GET')
       if(revision!==current)return
       grid.replaceChildren()
       summary.textContent=rows.length?'Замеров за период — '+rows.reduce((n,r)=>n+r.n,0)+'. Средние за '+step/60000+' мин. Пропуски означают отсутствие данных.':'Ожидание первого замера…'
-      const end=Math.floor(Date.now()/step)*step
+      const end=Math.floor((Number.isFinite(asOf)?asOf:Date.now())/step)*step
       for(const [key,title,unit,scale] of [['cpu','Процессор','%',1],['ram','Доступная память','ГиБ',2**30],['gpu','Видеокарта','%',1],['temperature','Температура GPU','°C',1],['read','Чтение дисков','МиБ/с',2**20],['write','Запись дисков','МиБ/с',2**20],['received','Приём сети','МиБ/с',2**20],['sent','Передача сети','МиБ/с',2**20]]){
         const points=rows.filter(r=>Number.isFinite(r[key]))
         const card=node(grid,'article','','card')

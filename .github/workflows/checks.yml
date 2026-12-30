@@ -20,6 +20,9 @@ jobs:
       - run: node desktop-auth.test.mjs
       - run: node monitoring.test.mjs
       - run: node rtc-input.test.mjs
+      - name: Test resource limits with a simulated host
+        shell: pwsh
+        run: ./tests/resource-limits.ps1
       - name: Parse PowerShell and compile service
         shell: pwsh
         run: |

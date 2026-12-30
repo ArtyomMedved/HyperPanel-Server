@@ -29,8 +29,13 @@ class Setup : Form {
     CheckBox agent = new CheckBox();
     Button go = new Button();
     ProgressBar bar = new ProgressBar();
-    Label message;
-    bool working, done, resume;
+    Label message,description;
+    Control[] fields;
+    SetupStep step;
+    static bool Pending(){return File.Exists(target+@"\State\setup.pending");}
+    static bool Installed(){return Directory.Exists(target)||File.Exists(target);}
+    bool working, done;
+    bool resume {get{return step==SetupStep.Resume;}}
     string folder;
     T Place<T>(T c,int x,int y,int w,int h,string title) where T:Control {
         c.SetBounds(x,y,w,h); c.Text=title; Controls.Add(c); return c;
@@ -47,12 +52,13 @@ class Setup : Form {
         BackColor=Color.FromArgb(14,24,37); ForeColor=Color.White;
         Line(22,"HYPERPANEL    /    SERVER                                    0.3.0   BETA 2").ForeColor=mint;
         Line(57,"Настроить сервер",54).Font=new Font("Segoe UI",21,FontStyle.Bold);
-        Line(116,"Мастер включит Hyper-V, установит недостающие Node.js, PowerShell 7 и Tailscale, настроит службу и HTTPS для владельца в Tailscale.",58);
-        Line(184,"Пароль панели · от 20 символов");
+        description=Line(116,"Подготовка к установке на Windows 11 Pro x64.",58);
+        var passwordLabel=Line(184,"Пароль панели · от 20 символов");
         Place(pass,32,214,287,32,""); Place(again,335,214,290,32,"");
         pass.UseSystemPasswordChar=again.UseSystemPasswordChar=true;
         pass.MaxLength=again.MaxLength=128;
-        Line(248,"Повторите пароль. Он нужен для входа с Windows или Mac.").ForeColor=Color.LightSteelBlue;
+        var hint=Line(248,"Повторите пароль. Он нужен для входа с Windows или Mac.");
+        hint.ForeColor=Color.LightSteelBlue;
         Place(drive,32,286,590,34,""); drive.DropDownStyle=ComboBoxStyle.DropDownList;
         foreach(var d in DriveInfo.GetDrives()){
             try { if(d.DriveType==DriveType.Fixed && d.IsReady && d.DriveFormat=="NTFS")
@@ -61,18 +67,82 @@ class Setup : Form {
         }
         if(drive.Items.Count>0)drive.SelectedIndex=0;
         Place(agent,32,332,592,36,"Разрешить просмотр и управление рабочим столом этого ПК");
-        message=Line(384,"Для новой установки на Windows 11 Pro x64. Служба получит права управления всеми ВМ. Может потребоваться перезагрузка.",70);
+        fields=new Control[]{passwordLabel,pass,again,hint,drive,agent};
+        foreach(var field in fields)field.Visible=false;
+        message=Line(384,"",70);
         message.ForeColor=Color.LightSteelBlue;
         Place(bar,32,459,590,6,"");
         Place(go,32,485,590,51,"Установить"); go.FlatStyle=FlatStyle.Flat; go.BackColor=mint;
         go.ForeColor=BackColor; go.Font=new Font(Font,FontStyle.Bold);
-        go.Click+=Start; AcceptButton=go;
+        go.Click+=Start;
+        go.Enabled=false;
         FormClosing+=(s,e)=>{if(working)e.Cancel=true;};
-        resume=File.Exists(target+@"\State\setup.pending");
-        if(resume){
-            go.Text="Завершить подключение";
-            message.Text="Осталось настроить Tailscale Serve и проверить HTTPS. Пароль уже сохранён.";
-            pass.Enabled=again.Enabled=agent.Enabled=drive.Enabled=false;
+        Shown+=async (s,e)=>await CheckFeature(false);
+    }
+    static string ReadFeature(){
+        return Run(sys+@"\WindowsPowerShell\v1.0\powershell.exe","-NoProfile -NonInteractive -Command \"$ErrorActionPreference='Stop'; (Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All).State.ToString()\"");
+    }
+    static void EnableFeature(){
+        InstallPlan.Run(root,sys+@"\dism.exe","/Online /Enable-Feature /FeatureName:Microsoft-Hyper-V /All /NoRestart",
+            timeout:1200000,allowRestartRequired:true);
+    }
+    void ShowStep(SetupStep next){
+        step=next;
+        bool install=step==SetupStep.Install;
+        if(!install){pass.Clear();again.Clear();}
+        foreach(var field in fields)field.Visible=field.Enabled=install;
+        AcceptButton=step==SetupStep.Enable?null:go;
+        switch(step){
+            case SetupStep.Install:
+                description.Text="Мастер установит недостающие Node.js, PowerShell 7 и Tailscale, настроит службу и HTTPS для владельца в Tailscale.";
+                message.Text="Для новой установки на Windows 11 Pro x64. Служба получит права управления всеми ВМ.";
+                go.Text="Установить";
+                pass.Select();
+                break;
+            case SetupStep.Resume:
+                description.Text="Осталось настроить Tailscale Serve и проверить HTTPS.";
+                message.Text="Пароль уже сохранён. Повторно вводить его не нужно.";
+                go.Text="Завершить подключение";
+                break;
+            case SetupStep.Enable:
+                description.Text="Для работы с виртуальными машинами требуется Hyper-V. Сейчас этот компонент Windows выключен.";
+                message.Text="После включения перезагрузите Windows вручную и снова откройте мастер. Пароль понадобится только после перезагрузки.";
+                go.Text="Включить Hyper-V";
+                break;
+            case SetupStep.Restart:
+                description.Text="Для завершения изменений Hyper-V требуется перезагрузка.";
+                message.Text="Сохраните работу, перезагрузите Windows вручную и снова откройте мастер.";
+                go.Text="Закрыть";
+                break;
+            case SetupStep.Blocked:
+                description.Text="Папка сервера уже существует.";
+                message.Text="Проверьте службу HyperPanel. Обновление поверх существующей установки пока недоступно. Не удаляйте данные вручную.";
+                go.Text="Закрыть";
+                break;
+            case SetupStep.Retry:
+                description.Text="Не удалось проверить состояние Hyper-V.";
+                message.Text="Проверьте доступность компонента Hyper-V в вашей редакции Windows и повторите проверку.";
+                go.Text="Проверить снова";
+                break;
+        }
+    }
+    async Task CheckFeature(bool enable){
+        working=true;
+        go.Enabled=false;
+        bar.Style=ProgressBarStyle.Marquee;
+        message.Text=enable?"Включение Hyper-V. Дождитесь завершения…":"Проверка Hyper-V…";
+        try{
+            ShowStep(await Task.Run(()=>enable
+                ?InstallPlan.EnableHyperV(Pending(),ReadFeature,EnableFeature,Installed())
+                :InstallPlan.Preflight(Pending(),ReadFeature,Installed())));
+        }catch(Exception ex){
+            ShowStep(SetupStep.Retry);
+            description.Text="Не удалось включить Hyper-V.";
+            MessageBox.Show(this,ex.Message,"HyperPanel",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+        }finally{
+            working=false;
+            go.Enabled=true;
+            bar.Style=ProgressBarStyle.Blocks;
         }
     }
     void Progress(string s){
@@ -111,8 +181,7 @@ class Setup : Form {
     }
 
     string Install(string letter,bool desktop,string password){
-        string options=InstallPlan.Options(resume,File.Exists(target+@"\State\setup.pending"),
-            Directory.Exists(target)||File.Exists(target),
+        string options=InstallPlan.Options(resume,Pending(),Installed(),
             !resume && (Directory.Exists(letter+@":\HyperPanelData")||File.Exists(letter+@":\HyperPanelData")),
             letter,desktop);
         Progress("Проверка PowerShell и Node.js…");
@@ -123,15 +192,6 @@ class Setup : Form {
         try{
             Extract(folder);
             if(!resume){
-                Progress("Проверка Hyper-V…");
-                string state=Run(sys+@"\WindowsPowerShell\v1.0\powershell.exe","-NoProfile -NonInteractive -Command \"$ErrorActionPreference='Stop'; (Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All).State.ToString()\"");
-                if(state!="Enabled"){
-                    if(state=="Disabled"){
-                        Progress("Включение Hyper-V. Дождитесь завершения…");
-                        Run(sys+@"\dism.exe","/Online /Enable-Feature /FeatureName:Microsoft-Hyper-V /All /NoRestart",null,1200000);
-                    }
-                    throw new Exception("Перезагрузите Windows и снова откройте мастер. Для Hyper-V нужна виртуализация в UEFI.");
-                }
                 Package(shellMsi,shell);
                 Package(nodeMsi,node);
                 CheckRuntime(true,true);
@@ -144,7 +204,12 @@ class Setup : Form {
         }finally{try{Directory.Delete(folder,true);}catch(IOException){}catch(UnauthorizedAccessException){}}
     }
     async void Start(object sender,EventArgs e){
-        if(done){Close();return;}
+        if(working)return;
+        if(done || step==SetupStep.Restart || step==SetupStep.Blocked){Close();return;}
+        if(step==SetupStep.Enable || step==SetupStep.Retry){
+            await CheckFeature(step==SetupStep.Enable);
+            return;
+        }
         if(!resume && (drive.SelectedIndex<0||pass.Text.Length<20||String.IsNullOrWhiteSpace(pass.Text)||pass.Text!=again.Text)){
             message.Text="Выберите диск NTFS и дважды введите одинаковый пароль от 20 символов.";return;
         }
@@ -154,6 +219,11 @@ class Setup : Form {
         working=true; go.Enabled=pass.Enabled=again.Enabled=drive.Enabled=agent.Enabled=false;
         bar.Style=ProgressBarStyle.Marquee;
         try{
+            if(!resume){
+                message.Text="Проверка Hyper-V…";
+                var current=await Task.Run(()=>InstallPlan.Preflight(Pending(),ReadFeature,Installed()));
+                if(current!=SetupStep.Install){ShowStep(current);return;}
+            }
             string result=await Task.Run(()=>Install(letter,desktop,password));
             string host=result.Split('\n').Last().Trim();
             if(!System.Text.RegularExpressions.Regex.IsMatch(host,@"^[a-z0-9.-]+\.ts\.net$"))throw new Exception("Не удалось подтвердить адрес сервера.");
@@ -162,10 +232,11 @@ class Setup : Form {
             var address=Place(new TextBox(),32,414,590,30,host);address.ReadOnly=true;address.BringToFront();
             go.Text="Готово";
         }catch(Exception ex){
-            resume=File.Exists(target+@"\State\setup.pending");
-            message.Text="Установка не завершена. "+(resume?"Повторите подключение.":"Проверьте сообщение и повторите попытку.");
+            ShowStep(Pending()?SetupStep.Resume:SetupStep.Retry);
+            description.Text="Установка не завершена.";
+            message.Text=resume?"Повторите подключение.":"Проверьте сообщение и повторите проверку перед установкой.";
             MessageBox.Show(this,ex.Message,"HyperPanel",MessageBoxButtons.OK,MessageBoxIcon.Warning);
-            pass.Enabled=again.Enabled=drive.Enabled=agent.Enabled=!resume; go.Text="Повторить";
+            if(resume)go.Text="Повторить";
         }finally{working=false;go.Enabled=true;bar.Style=ProgressBarStyle.Blocks;bar.Value=done?100:0;}
     }
     // Use this executable's own framework defaults, without elevation or MSI execution.

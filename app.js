@@ -216,6 +216,7 @@ window.resourceField = (parent, title, name, value, min, max) => {
   }
   field.setBounds(min,max)
   field.addEventListener('input',()=>{
+    if (/^0\d/.test(field.value)) field.value = field.value.replace(/^0+(?=\d)/,'')
     if (field.valueAsNumber > Number(field.max)) {
       field.value = field.max
       display('Выбран максимум для этого поля.')
@@ -228,6 +229,12 @@ window.resourceField = (parent, title, name, value, min, max) => {
   })
   field.onpaste = event => {
     const raw = event.clipboardData.getData('text').trim()
+    if (/^0\d+$/.test(raw) && Number(raw)<=Number(field.max)) {
+      event.preventDefault()
+      field.value = String(Number(raw))
+      field.dispatchEvent(new Event('input',{bubbles:true}))
+      return
+    }
     if (!/^\d+$/.test(raw) || Number(raw)>Number(field.max)) {
       event.preventDefault()
       if (!/^\d+$/.test(raw)) {

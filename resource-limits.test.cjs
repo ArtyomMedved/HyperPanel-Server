@@ -71,6 +71,8 @@ async function test(engine) {
       assert.equal(await input.evaluate(el=>el.checkValidity()),false)
       await input.fill(String(min))
       assert.equal(await input.evaluate(el=>el.checkValidity()),true)
+      assert.equal(await paste(input,'0'.repeat(4096)+min),true)
+      assert.equal(await input.inputValue(),String(min))
       assert.equal(await paste(input,'1e6'),true)
       assert.equal(await input.inputValue(),String(min))
       assert.equal(await paste(input,'9'.repeat(4096)),true)

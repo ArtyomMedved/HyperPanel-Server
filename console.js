@@ -23,7 +23,7 @@ let latestFrame, decoding = false, displayedFrames = 0, measuredAt = performance
   canvas.id = image.id
   canvas.hidden = true
   canvas.setAttribute('role','img')
-  canvas.setAttribute('aria-label','Основной экран сервера')
+  canvas.setAttribute('aria-label',host ? 'Основной экран сервера' : 'Экран ВМ')
   image.replaceWith(canvas)
   image = canvas
 }
@@ -34,21 +34,51 @@ if(host){
   remotePointer.setAttribute('aria-hidden','true')
   display.append(remotePointer)
   document.title = 'Рабочий стол сервера · HyperPanel'
+  get('context').textContent = 'Хост'
   document.querySelector('h1').textContent = 'Рабочий стол сервера'
-  Object.assign(document.querySelector('header a'), {textContent:'← Обзор хоста',href:'/'})
+  get('back').href = '/'
+  get('back').title = 'Обзор хоста'
+  get('back').setAttribute('aria-label','Обзор хоста')
   display.setAttribute('aria-label','Основной экран сервера')
   get('cad').hidden = true
-  get('escape').textContent = 'Esc в Windows'
-  get('focus').textContent = 'Управлять сервером'
+  get('focus').querySelector('span').textContent = 'Управлять сервером'
 }
-else if (title) document.querySelector('h1').textContent = 'Консоль · ' + title
+else if (title) {
+  const name = document.querySelector('h1')
+  name.textContent = name.title = title
+  document.title = title + ' · Консоль HyperPanel'
+}
+
+// Dock controls outside the frame so opening a shelf never obscures the guest.
+const toggles = [...document.querySelectorAll('.toolbar [aria-controls]')]
+function showShelf(active) {
+  for (const toggle of toggles) {
+    get(toggle.getAttribute('aria-controls')).hidden = toggle !== active
+    toggle.setAttribute('aria-expanded', String(toggle === active))
+  }
+}
+for (const toggle of toggles) {
+  toggle.onclick = () => showShelf(toggle.getAttribute('aria-expanded') === 'true' ? null : toggle)
+  get(toggle.getAttribute('aria-controls')).addEventListener('keydown', event => {
+    if (event.key === 'Escape' && event.target.tagName !== 'SELECT') {
+      showShelf(null)
+      toggle.focus()
+    }
+  })
+}
+// Desktop clients collect the counters in a new row after the toolbar.
+document.addEventListener('DOMContentLoaded', () => {
+  const row = document.querySelector('.toolbar + .telemetry')
+  if (row) document.querySelector('.diagnostics').append(row)
+})
 
 function inputAvailability() {
   for (const button of buttons) button.disabled = !connected || (host && !control && button !== get('focus'))
   if (host) {
-    get('focus').textContent = control ? 'Остановить управление' : 'Управлять сервером'
+    get('focus').setAttribute('aria-pressed',String(control))
+    get('focus').querySelector('span').textContent = control ? 'Остановить управление' : 'Управлять сервером'
     if (connected) get('status').textContent = control ?
-      'Управление активно. Shift+Esc отключает ввод.' : 'Просмотр текущего сеанса Windows. Клавиатура и мышь включаются кнопкой «Управлять сервером».'
+      'Управление активно. Shift+Esc отключает ввод.' : 'Только просмотр. Для ввода нажми «Управлять сервером».'
   }
 }
 
@@ -242,11 +272,7 @@ let startedAt
 const startup=document.createElement('span')
 startup.id='startup'
 get('inputMode').after(startup)
-const reconnect=document.createElement('button')
-reconnect.type='button'
-reconnect.id='reconnect'
-reconnect.textContent='Переподключить'
-get('fullscreen').after(reconnect)
+const reconnect=get('reconnect')
 function paused(){
   get('status').textContent='Просмотр приостановлен. Вернись в окно, чтобы продолжить.'
   display.dataset.state='paused'

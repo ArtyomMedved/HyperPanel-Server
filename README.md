@@ -100,3 +100,12 @@ node vm-cleanup.test.cjs
 Бета доступна для скачивания, установки, использования и тестирования. [Сторонние компоненты](THIRD-PARTY.txt)
 
 <p align="center"><a href="https://github.com/ArtyomMedved/HyperPanel-Server/commits/main"><img alt="Последний коммит" src="https://img.shields.io/github/last-commit/ArtyomMedved/HyperPanel-Server?style=flat-square&color=75e5ce&label=commit"></a> <a href="https://github.com/ArtyomMedved/HyperPanel-Server/stargazers"><img alt="Звёзды GitHub" src="https://img.shields.io/github/stars/ArtyomMedved/HyperPanel-Server?style=flat-square&color=ffd08b&label=stars"></a> <a href="https://github.com/ArtyomMedved/HyperPanel-Server/issues"><img alt="Открытые вопросы" src="https://img.shields.io/github/issues/ArtyomMedved/HyperPanel-Server?style=flat-square&color=8ab8fc&label=issues"></a></p>
+
+### Управление экраном
+
+На странице консоли и рабочего стола кнопка ввода находится рядом с названием.
+На хосте по умолчанию действует просмотр. Для управления нажми «Управлять сервером».
+«Клавиши» открывают специальные сочетания, «Параметры» — видео, качество,
+показатели соединения и переподключение. Shift+Esc возвращает ввод браузеру.
+Для проверки с локальными кадрами нужен Playwright с Chromium и WebKit
+и команда `node console-ui.test.cjs`.

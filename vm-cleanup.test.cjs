@@ -28,6 +28,7 @@ async function test(engine){
     })
     const click=name=>page.getByRole('button',{name,exact:true}).click()
     await page.goto(origin+'/vms')
+    await page.locator('.vm-results summary').click()
     for(const invalid of [{id:'other'},{registered:null},{registered:false},{token:''},
                           {bytes:0},{files:[null]},{kept:null},{name:''}]){
       override=invalid

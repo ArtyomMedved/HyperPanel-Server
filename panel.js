@@ -136,6 +136,9 @@ function overview() {
   const volumeGrid=node(volumes,'div','','grid')
   for(const disk of inventory.disks) if(disk.Size) meter(volumeGrid,'Том ' + disk.DeviceID,disk.Size,disk.FreeSpace)
 }
+// Keep the view when an operation or a manual refresh replaces the inventory.
+// Names and filter values stay in this document, never in URLs or storage.
+const vmView = {query:'',state:'',sort:'name'}
 function machines() {
   heading('Виртуальные машины',inventory.hostName)
   if (!inventory.vmError) link(get('actions'),'Создать ВМ','/vms/new','button primary')
@@ -143,22 +146,81 @@ function machines() {
     node(content,'p',inventory.vmError || 'Виртуальных машин пока нет.',inventory.vmError ? 'card warning' : 'card')
     return
   }
-  const body=table(content,['Имя','Состояние','Ресурсы','Действия'])
-  for (const vm of inventory.machines) {
-    const row=node(body,'tr')
-    link(node(row,'td'),vm.Name,vmUrl(vm.Id))
-    const state = node(row,'td')
-    node(state,'span',states[vm.State] || vm.State,'badge'+(vm.State==='Running'?' running':''))
-    if(vm.Busy)node(state,'p','Занята: '+(vm.Status || 'операция Hyper‑V'),'warning')
-    node(row,'td',vm.ProcessorCount+' vCPU · '+gib(vm.MemoryAssigned))
-    const actions=node(node(row,'td'),'div','','row')
-    if (vm.State==='Running') link(actions,'Консоль',consoleUrl(vm))
-    link(actions,'Подключиться',vmUrl(vm.Id)+'&section=connection')
-    if (['Off','Saved'].includes(vm.State)) button(actions,'Запустить',run('start',vm.Id))
-    if (vm.State==='Paused') button(actions,'Продолжить',run('resume',vm.Id))
-    link(actions,'Настройки',vmUrl(vm.Id))
-    if(vm.State==='Off'&&!vm.Busy)button(actions,'Удалить полностью',()=>purgeVM(vm.Id),'warning')
-    if(vm.State==='Off')button(actions,'Снять с регистрации',run('remove',vm.Id,'Удалить ВМ «'+vm.Name+'» из Hyper‑V? Файлы VHDX сохранятся.'),'warning')
+  const all=inventory.machines
+  const tools=node(content,'div','','vm-tools')
+  const search=labeled(tools,'Поиск')
+  Object.assign(search,{id:'vm-search',type:'search',placeholder:'Имя виртуальной машины',value:vmView.query,autocomplete:'off'})
+  const filter=choices(tools,'Состояние',[
+    ['Все состояния',''],['Работает','Running'],['Выключена','Off'],['На паузе','Paused'],
+    ['Сохранена','Saved'],['Занята','Busy']
+  ],vmView.state)
+  filter.id='vm-state'
+  const order=choices(tools,'Сортировка',[
+    ['По имени','name'],['Сначала высокий CPU','cpu'],['Сначала больше памяти','memory']
+  ],vmView.sort)
+  order.id='vm-sort'
+  const summary=node(content,'div','','vm-summary')
+  const count=node(summary,'span')
+  count.setAttribute('role','status')
+  const reset=button(summary,'Сбросить фильтры',()=>{
+    search.value=filter.value=''
+    draw()
+    search.focus()
+  })
+  const results=node(content,'div','','vm-results')
+  const names=new Intl.Collator('ru',{numeric:true,sensitivity:'base'})
+  function draw(){
+    Object.assign(vmView,{query:search.value,state:filter.value,sort:order.value})
+    const query=search.value.trim().toLowerCase()
+    const state=filter.value
+    const key={cpu:'CPUUsage',memory:'MemoryAssigned'}[order.value]
+    const rows=all.filter(vm=>vm.Name.toLowerCase().includes(query) &&
+      (!state || (state==='Busy' ? vm.Busy : vm.State===state)))
+    rows.sort((a,b)=>(key && ((b[key] ?? -1)-(a[key] ?? -1))) || names.compare(a.Name,b.Name))
+    reset.hidden=!state && !search.value
+    count.textContent='Показано '+rows.length+' из '+all.length+' · Работает '+all.filter(vm=>vm.State==='Running').length
+    results.replaceChildren()
+    if(!rows.length){
+      node(results,'p','Совпадений нет. Измени имя или выбери другое состояние.','card muted')
+      return
+    }
+    const body=table(results,['Имя','Состояние','Процессор','Память','Действия'])
+    for(const vm of rows) machineRow(body,vm)
+  }
+  search.oninput=filter.onchange=order.onchange=draw
+  draw()
+}
+
+function machineRow(body,vm){
+  const row=node(body,'tr')
+  const name=node(row,'td')
+  link(name,vm.Name,vmUrl(vm.Id))
+  if(vm.Generation) node(name,'small','Поколение '+vm.Generation)
+  const state=node(row,'td')
+  const badge=node(state,'span',states[vm.State] || vm.State,'badge')
+  badge.dataset.state=vm.State
+  if(vm.Busy)node(state,'small','Занята · '+(vm.Status || 'операция Hyper‑V'),'warning')
+  const cpu=node(row,'td',Number.isFinite(vm.CPUUsage) ? vm.CPUUsage+'%' : '—')
+  if(vm.ProcessorCount)node(cpu,'small',vm.ProcessorCount+' vCPU')
+  const ram=node(row,'td',Number.isFinite(vm.MemoryAssigned) ? gib(vm.MemoryAssigned) : '—')
+  node(ram,'small','Выделено')
+  const actions=node(node(row,'td'),'div','','row')
+  if(vm.State==='Running') link(actions,'Консоль',consoleUrl(vm),'button')
+  if(!vm.Busy && ['Off','Saved'].includes(vm.State)) button(actions,'Запустить',run('start',vm.Id))
+  if(!vm.Busy && vm.State==='Paused') button(actions,'Продолжить',run('resume',vm.Id))
+  const more=node(actions,'details')
+  more.name='vm-actions'
+  const toggle=node(more,'summary','Ещё')
+  toggle.title='Действия с ВМ «'+vm.Name+'»'
+  more.onkeydown=event=>{
+    if(event.key==='Escape'){more.open=false;toggle.focus()}
+  }
+  const menu=node(more,'div','','vm-options')
+  link(menu,'Настройки',vmUrl(vm.Id))
+  link(menu,'Подключиться',vmUrl(vm.Id)+'&section=connection')
+  if(vm.State==='Off' && !vm.Busy){
+    button(menu,'Снять с регистрации',run('remove',vm.Id,'Удалить ВМ «'+vm.Name+'» из Hyper‑V? Файлы VHDX сохранятся.'),'warning')
+    button(menu,'Удалить полностью',()=>purgeVM(vm.Id),'warning')
   }
 }
 function connections(){

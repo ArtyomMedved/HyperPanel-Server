@@ -38,6 +38,53 @@ a{color:#7ee4d0;text-decoration:none}a:hover{text-decoration:underline}button,.b
   .card{padding:14px}
   .workspace code{min-width:0;overflow-wrap:anywhere}
 }
+.vm-tools {display:grid;grid-template-columns:minmax(200px,1fr) 180px 238px;gap:14px}
+.vm-tools label {display:grid;gap:6px;min-width:0;color:#a8b8ce;font-size:13px}
+.vm-tools :is(input,select) {width:100%;height:44px;background:#131e2c;font-size:15px}
+.vm-tools input::placeholder {color:#91a5bd}
+.vm-summary {display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:54px;color:#a8b8ce;font-size:14px}
+.vm-summary button {background:none;border:none;color:#7ee4d0;padding:6px 0}
+.vm-results {font-variant-numeric:tabular-nums}
+.vm-results .table-wrap {padding:0 12px}
+.vm-results .table :is(th,td) {padding:15px 12px;vertical-align:top}
+.vm-results .table th {font-weight:550}
+.vm-results .table td:first-child {width:26%;font-weight:600}
+.vm-results small {display:block;margin-top:3px;color:#9eb0c8;font-weight:400}
+.vm-results small.warning {color:#ffca88}
+.vm-results .badge {font-size:13px;padding:4px 10px;color:#b8c5d6}
+.vm-results .badge::before {content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;margin:0 7px 1px 0}
+.vm-results [data-state=Running] {color:#95ecd2;background:#143d38}
+.vm-results [data-state=Paused] {color:#ffd096;background:#413225}
+.vm-results [data-state=Saved] {color:#b4cfff;background:#233652}
+.vm-results :is(th,td):last-child {width:228px;text-align:right}
+.vm-results .row {justify-content:flex-end;align-items:flex-start}
+.vm-results summary {cursor:pointer;color:#a6bad2;padding:9px 5px}
+.vm-results details[open] {width:100%}
+.vm-options {display:grid;gap:2px;text-align:left;background:#101924;border:1px solid #324155;border-radius:10px;padding:5px}
+.vm-options :is(a,button) {padding:9px;background:transparent;border:0;border-radius:6px;font-size:14px}
+.vm-options :is(a,button):hover {background:#223345;text-decoration:none}
+.vm-options button {color:#ffb6a8}
+.vm-results :focus-visible,.vm-tools :focus-visible {outline:2px solid #7ee4d0;outline-offset:2px}
+@media(max-width:1050px) {
+  .vm-results .table-wrap {background:transparent!important;border:0;padding:0}
+  .vm-results :is(table,tbody) {display:block}
+  .vm-results .table thead {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .vm-results tbody tr {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:16px;margin-bottom:12px;background:#151e2a;border:1px solid #2a384c;border-radius:12px}
+  .vm-results .table tbody tr td {width:auto;min-width:0;border:none;padding:0}
+  .vm-results .table tbody tr td:first-child {width:auto}
+  .vm-results td:nth-child(3)::before {content:"CPU · ";color:#9eb0c8}
+  .vm-results td:nth-child(even) {text-align:right;max-width:145px}
+  .vm-results .table td:last-child {grid-column:1/-1;border-top:1px solid #2a384c;padding-top:10px}
+  .vm-results .row {justify-content:space-between}
+  .vm-tools {grid-template-columns:1fr 1fr}
+  .vm-tools label:first-child {grid-column:1/-1}
+}
+@media(max-width:520px) {
+  .vm-tools {gap:8px}
+  .vm-tools :is(input,select) {padding:8px;font-size:14px}
+  .vm-summary {font-size:13px}
+}
+
 .action-dialog{width:min(440px,calc(100% - 32px));padding:24px;border:1px solid #43556d;border-radius:12px;background:#151e2a;color:#e8eef8}
 .action-dialog::backdrop{background:#050a12b8}
 .action-dialog h2{margin:0 0 10px}.action-dialog p{overflow-wrap:anywhere}

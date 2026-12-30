@@ -20,6 +20,7 @@ with tempfile.TemporaryDirectory() as tmp:
                 ('/' not in f and f.endswith(('.mjs','.js','.css','.png','.html','.webmanifest','Install.ps1','THIRD-PARTY.txt')))):
                 z.write(f)
         z.write('installer/Configure.ps1','Configure.ps1')
+        z.write('installer/Desktop.ps1','Desktop.ps1')
         z.write(rtc,'rtc/hp-rtc.exe')
     sp.run(['mcs','-sdk:4.6.2','-platform:x64','-target:winexe','-optimize+',
         '-r:System.Drawing','-r:System.Windows.Forms','-r:System.IO.Compression',

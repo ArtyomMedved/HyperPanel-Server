@@ -36,6 +36,12 @@ jobs:
           & $compiler /nologo /platform:x64 /out:PlanTests.exe installer\InstallPlan.cs installer\PlanTests.cs
           if ($LASTEXITCODE) { throw 'Installer test build failed' }
           .\PlanTests.exe
+      - name: Compile wizard and test desktop maintenance in isolation
+        shell: pwsh
+        run: |
+          & "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /codepage:65001 /target:winexe /platform:x64 /r:System.Drawing.dll /r:System.Windows.Forms.dll /r:System.IO.Compression.dll /r:System.IO.Compression.FileSystem.dll "/out:$env:RUNNER_TEMP\Setup.exe" installer\Setup.cs installer\InstallPlan.cs
+          if ($LASTEXITCODE) { throw 'Wizard build failed' }
+          ./tests/desktop-maintenance.ps1
       - uses: actions/setup-go@v5
         with:
           go-version-file: rtc/go.mod

@@ -85,3 +85,13 @@ node vm-cleanup.test.cjs
 Бета доступна для скачивания, установки, использования и тестирования. [Сторонние компоненты](THIRD-PARTY.txt)
 
 <p align="center"><a href="https://github.com/ArtyomMedved/HyperPanel-Server/commits/main"><img alt="Последний коммит" src="https://img.shields.io/github/last-commit/ArtyomMedved/HyperPanel-Server?style=flat-square&color=75e5ce&label=commit"></a> <a href="https://github.com/ArtyomMedved/HyperPanel-Server/stargazers"><img alt="Звёзды GitHub" src="https://img.shields.io/github/stars/ArtyomMedved/HyperPanel-Server?style=flat-square&color=ffd08b&label=stars"></a> <a href="https://github.com/ArtyomMedved/HyperPanel-Server/issues"><img alt="Открытые вопросы" src="https://img.shields.io/github/issues/ArtyomMedved/HyperPanel-Server?style=flat-square&color=8ab8fc&label=issues"></a></p>
+
+## Как изменить доступ к рабочему столу после установки
+
+Эта функция есть в мастере из текущей ветки. В опубликованном установщике beta.2 её ещё нет. Поддерживается завершённая установка Server 0.3.0 beta.2 со штатными файлами службы и агента.
+
+Войдите в Windows под своей учётной записью администратора и откройте новый мастер. Он покажет состояние агента. По умолчанию доступ выключен. Для включения нажмите **Включить рабочий стол** и подтвердите выбор. Владелец панели сможет видеть экран и управлять мышью и клавиатурой. Агент запустится сразу и при последующих входах этого пользователя.
+
+**Отключить рабочий стол** прерывает доступ и отключает автозапуск. Задача планировщика и настройки сопряжения сохраняются для повторного включения. Мастер не меняет пароль панели, сеть, права доступа и данные ВМ.
+
+Если служба остановлена, версия несовместима или обнаружена чужая задача, мастер заблокирует изменение. Проверьте учётную запись Windows, версию сервера и состояние службы, затем нажмите **Проверить снова**. При ошибке мастер попытается вернуть прежнее состояние. Если восстановление не удалось, обратитесь в поддержку без передачи файлов конфигурации и ключей.

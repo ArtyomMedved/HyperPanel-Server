@@ -380,6 +380,8 @@ function wizard() {
   const box=node(split,'article','','card')
   node(box,'h2',steps[step])
   const form=node(box,'form','','form')
+  const limits=window.resourceLimits(inventory,draft.generation)
+  let blocked=false
   let commit=()=>{}
   if(step===0){
     const input=labeled(form,'Имя ВМ')
@@ -398,34 +400,42 @@ function wizard() {
       if(draft.generation===1) draft.secureBoot='keep'
     }
   } else if(step===2){
-    const count=number(form,'Виртуальные процессоры',Math.min(draft.cpuCount,inventory.hostCpu || 1),1,inventory.hostCpu || 1)
-    const cap=number(form,'Лимит CPU, %',draft.cpuLimit,1,100)
-    const input=number(form,'Память при запуске, МиБ',draft.memoryMiB,512,8192)
-    const dynamic=node(node(form,'label','Динамическая память','inline'),'input')
-    Object.assign(dynamic,{type:'checkbox',checked:draft.dynamicMemory})
-    const minimum=number(form,'Минимальная память, МиБ',draft.memoryMin,32,input.value)
-    const maximum=number(form,'Максимальная память, МиБ',draft.memoryMax,input.value,1048576)
-    dynamic.onchange=input.oninput=()=>{
-      minimum.max=input.value
-      maximum.min=input.value
-      for(const field of [minimum,maximum]){field.disabled=!dynamic.checked;field.parentElement.hidden=!dynamic.checked}
-    }
-    dynamic.onchange()
-    commit=()=>{
-      draft.cpuCount=Number(count.value);draft.cpuLimit=Number(cap.value)
-      draft.memoryMiB=Number(input.value);draft.dynamicMemory=dynamic.checked
-      draft.memoryMin=Number(minimum.value);draft.memoryMax=Number(maximum.value)
+    if(!limits.cpu || limits.ram<512){
+      node(form,'p','Не хватает данных о процессоре или памяти хоста либо доступно меньше 512 МиБ. Обнови страницу.','warning')
+      blocked=true
+    } else {
+      const field=window.resourceField
+      node(form,'p','Логические процессоры · '+inventory.hostCpu+'　Память хоста · '+inventory.hostMemoryMiB.toLocaleString('ru')+' МиБ','muted')
+      const count=field(form,'Виртуальные процессоры','cpuCount',Math.min(draft.cpuCount,limits.cpu),1,limits.cpu)
+      const cap=field(form,'Лимит CPU, %','cpuLimit',draft.cpuLimit,1,100)
+      const input=field(form,'Память при запуске, МиБ','memoryMiB',Math.min(draft.memoryMiB,limits.ram),512,Math.min(limits.ram,8192))
+      const dynamic=node(node(form,'label','Динамическая память','inline'),'input')
+      Object.assign(dynamic,{type:'checkbox',checked:draft.dynamicMemory})
+      const minimum=field(form,'Минимальная память, МиБ','memoryMin',draft.memoryMin,32,input.valueAsNumber)
+      const maximum=field(form,'Максимальная память, МиБ','memoryMax',Math.min(draft.memoryMax,limits.ram),input.valueAsNumber,limits.ram)
+      window.linkMemory(input,minimum,maximum,dynamic)
+      commit=()=>{
+        draft.cpuCount=Number(count.value);draft.cpuLimit=Number(cap.value)
+        draft.memoryMiB=Number(input.value);draft.dynamicMemory=dynamic.checked
+        draft.memoryMin=Number(minimum.value);draft.memoryMax=Number(maximum.value)
+      }
     }
   } else if(step===3){
     const select=choices(form,'Виртуальный коммутатор',[['Не подключать',''],...inventory.switches.map(item=>[item.name,item.id])],draft.switchId)
     commit=()=>{draft.switchId=select.value}
   } else if(step===4){
     const create=node(node(form,'label','Создать динамический VHDX','inline'),'input')
-    Object.assign(create,{type:'checkbox',checked:draft.diskGiB!==null})
-    const size=number(form,'Размер диска, ГиБ',draft.diskGiB ?? 32,8,2048)
-    create.onchange=()=>{size.disabled=!create.checked;size.parentElement.hidden=!create.checked}
-    create.onchange()
-    commit=()=>{draft.diskGiB=create.checked?Number(size.value):null}
+    Object.assign(create,{type:'checkbox',checked:limits.disk>=8 && draft.diskGiB!==null,disabled:limits.disk<8})
+    if(limits.disk<8){
+      node(form,'p','Для VHDX нужно от 8 ГиБ. Места недостаточно или том недоступен. Можно продолжить без диска.','warning')
+      commit=()=>{draft.diskGiB=null}
+    } else {
+      const size=window.resourceField(form,'Размер диска, ГиБ','diskGiB',Math.min(draft.diskGiB ?? 32,limits.disk),8,limits.disk)
+      const hint=node(form,'p','Предел учитывает свободное место на томе VHDX. Динамический диск растёт по мере записи.','muted')
+      create.onchange=()=>{size.disabled=!create.checked;size.parentElement.hidden=hint.hidden=!create.checked}
+      create.onchange()
+      commit=()=>{draft.diskGiB=create.checked?Number(size.value):null}
+    }
   } else if(step===5){
     const iso=choices(form,'Установочный ISO',[['Установить операционную систему позже',''],...(inventory.images||[]).map(item=>[item.Name,item.Name])],draft.iso)
     const boot=draft.generation===2 ? choices(form,'Secure Boot',[
@@ -435,10 +445,10 @@ function wizard() {
   } else if(step===6){
     const gpu=node(node(form,'label','Подключить экспериментальный GPU-P','inline'),'input')
     Object.assign(gpu,{type:'checkbox',checked:Boolean(draft.gpuQuota),disabled:draft.generation!==2})
-    const target=number(form,'Целевая квота VRAM, %',draft.gpuQuota?.targetPercent ?? 25,1,100)
-    const limit=number(form,'Верхний предел VRAM, %',draft.gpuQuota?.limitPercent ?? 50,target.value,100)
+    const target=window.resourceField(form,'Целевая квота VRAM, %','targetPercent',draft.gpuQuota?.targetPercent ?? 25,1,100)
+    const limit=window.resourceField(form,'Верхний предел VRAM, %','limitPercent',draft.gpuQuota?.limitPercent ?? 50,target.valueAsNumber,100)
     gpu.onchange=target.oninput=()=>{
-      limit.min=target.value
+      if(target.validity.valid)limit.setBounds(target.valueAsNumber,100)
       for(const field of [target,limit]){field.disabled=!gpu.checked||gpu.disabled;field.parentElement.hidden=field.disabled}
     }
     gpu.onchange()
@@ -453,7 +463,7 @@ function wizard() {
       draft.guestAccess=remote.checked;draft.checkpointType=checkpoint.value
     }
   } else {
-    lineList(form,[['Имя',draft.name],['Поколение',draft.generation],['Память',draft.memoryMiB+' МиБ'+(draft.dynamicMemory?' · динамическая':'')],
+    lineList(form,[['Имя',draft.name],['Поколение',draft.generation],['Память',draft.memoryMiB+' МиБ'+(draft.dynamicMemory?' · диапазон '+draft.memoryMin+'–'+draft.memoryMax+' МиБ':'')],
       ['Сеть',inventory.switches.find(item=>item.id===draft.switchId)?.name || 'Отключена'],['Диск',draft.diskGiB===null?'Без диска':draft.diskGiB+' ГиБ · динамический VHDX'],
       ['CPU',draft.cpuCount+' vCPU · до '+draft.cpuLimit+'%'],['Установка',draft.iso || 'Позже'],
       ['Secure Boot',({keep:'По умолчанию',windows:'Windows',uefi:'Сторонние сертификаты UEFI',off:'Выключен'})[draft.secureBoot]],
@@ -465,9 +475,10 @@ function wizard() {
   else button(foot,'Назад',()=>{if(!busy){if(form.checkValidity())commit();step--;render()}})
   const next=node(foot,'button',step===steps.length-1 ? 'Создать ВМ' : 'Далее','primary')
   next.type='submit'
+  next.disabled=blocked
   form.onsubmit=async event=>{
     event.preventDefault()
-    if(busy || commit()===false) return
+    if(blocked || busy || commit()===false) return
     if(step<steps.length-1){step++;render();return}
     busy=true
     next.disabled=true

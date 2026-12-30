@@ -186,30 +186,30 @@ function render(details) {
   }
   if (off && dvds.some(Boolean)) actionButton(element(media,'div','','item'),'Извлечь ISO и загрузиться с диска','ejectIso')
 
+  const limits = window.resourceLimits(details,machine.Generation)
+  const field = window.resourceField
   const cpuCard = card('Процессор','cpu')
   if (!off) element(cpuCard, 'p', 'Для изменения выключи ВМ.')
-  const cpuForm = formFor(cpuCard, 'cpu', data => ({count:Number(data.get('count')),maximum:Number(data.get('maximum'))}), off)
-  numberField(cpuForm.fields, 'Виртуальные процессоры', 'count', cpu.count, 1, details.hostCpu)
-  numberField(cpuForm.fields, 'Лимит CPU, %', 'maximum', cpu.maximum, 1, 100)
+  if (!limits.cpu) element(cpuCard,'p','Не удалось определить число процессоров хоста. Обнови страницу.','warning')
+  const cpuForm = formFor(cpuCard, 'cpu', data => ({count:Number(data.get('count')),maximum:Number(data.get('maximum'))}), off && !!limits.cpu)
+  field(cpuForm.fields, 'Виртуальные процессоры', 'count', cpu.count, 1, limits.cpu || cpu.count)
+  field(cpuForm.fields, 'Лимит CPU, %', 'maximum', cpu.maximum, 1, 100)
   cpuForm.save()
 
   const ramCard = card('Оперативная память','memory')
   if (!off) element(ramCard, 'p', 'Для изменения выключи ВМ.')
+  if (limits.ram<128) element(ramCard,'p','Нет данных о доступной памяти хоста. Обнови страницу.','warning')
+  else element(ramCard,'p',limits.ram.toLocaleString('ru')+' МиБ памяти хоста','muted')
   const ramForm = formFor(ramCard, 'memory', data => ({
     startup:Number(data.get('startup')), dynamic:data.has('dynamic'),
     minimum:Number(data.get('minimum')), maximum:Number(data.get('maximum'))
-  }), off)
-  numberField(ramForm.fields, 'Память при запуске, МиБ', 'startup', memory.startup, 128, 32768)
+  }), off && limits.ram>=128)
+  const startup = field(ramForm.fields, 'Память при запуске, МиБ', 'startup', memory.startup, 128, Math.min(32768,limits.ram || 32768))
   const dynamic = element(element(ramForm.fields, 'label', 'Динамическая память', 'row'), 'input')
   Object.assign(dynamic, {type:'checkbox', name:'dynamic', checked:memory.dynamic})
-  const range = element(ramForm.fields, 'div')
-  numberField(range, 'Минимум, МиБ', 'minimum', memory.minimum, 32, 32768)
-  numberField(range, 'Максимум, МиБ', 'maximum', memory.maximum, 128, 1048576)
-  dynamic.onchange = () => {
-    range.hidden = !dynamic.checked
-    for (const field of range.querySelectorAll('input')) field.disabled = !dynamic.checked
-  }
-  dynamic.onchange()
+  const minimum = field(ramForm.fields,'Минимум, МиБ','minimum',memory.minimum,32,memory.startup)
+  const maximum = field(ramForm.fields,'Максимум, МиБ','maximum',memory.maximum,memory.startup,limits.ram || 1048576)
+  window.linkMemory(startup,minimum,maximum,dynamic)
   ramForm.save()
 
   const network = card('Сетевые адаптеры','network')
@@ -239,15 +239,21 @@ function render(details) {
     element(box, 'p', disk.slot + (disk.capacity ? ' · ' + format(disk.capacity) + ' · файл ' + format(disk.fileSize) : ''))
     if (off && disk.canGrow && !checkpoints.length && disk.capacity < 2048 * 2**30) {
       const minimum = Math.max(8, Math.floor(disk.capacity / 2**30) + 1)
+      if (!(disk.growLimitGiB>=minimum)) {
+        element(box,'p','Для увеличения диска недостаточно места или том недоступен.','muted')
+        continue
+      }
       const grow = formFor(box, 'growDisk', data => ({slot:disk.slot,sizeGiB:Number(data.get('capacity'))}), true, 'Увеличить')
-      numberField(grow.fields,'Новый размер, ГиБ','capacity',minimum,minimum,2048)
+      field(grow.fields,'Новый размер, ГиБ','capacity',minimum,minimum,Math.min(2048,disk.growLimitGiB))
       grow.save()
     }
   }
   if (!disks.length) element(storage, 'p', 'Виртуальные диски не подключены.')
-  if (off) {
+  if (off && limits.disk<8) {
+    element(storage,'p','Для нового VHDX нужно от 8 ГиБ. Места недостаточно или том недоступен.','warning')
+  } else if (off) {
     const addDisk = formFor(storage, 'addDisk', data => ({sizeGiB:Number(data.get('size'))}), true, 'Добавить VHDX')
-    numberField(addDisk.fields,'Новый динамический диск, ГиБ','size',32,8,2048)
+    field(addDisk.fields,'Новый динамический диск, ГиБ','size',Math.min(32,limits.disk),8,limits.disk)
     addDisk.save()
   } else {
     element(storage, 'p', 'Для добавления и увеличения дисков выключи ВМ.')
@@ -466,8 +472,9 @@ async function loadGraphics(box) {
         targetPercent:Number(data.get('targetPercent')),
         limitPercent:Number(data.get('limitPercent'))
       }),true,current?'Сохранить квоту':'Подключить GPU-P')
-      numberField(config.fields,'Целевая квота VRAM, %','targetPercent',percentage(current?.targetPercent,25),1,100)
-      numberField(config.fields,'Верхний предел VRAM, %','limitPercent',percentage(current?.limitPercent,50),1,100)
+      const target = window.resourceField(config.fields,'Целевая квота VRAM, %','targetPercent',percentage(current?.targetPercent,25),1,100)
+      const limit = window.resourceField(config.fields,'Верхний предел VRAM, %','limitPercent',percentage(current?.limitPercent,50),target.valueAsNumber,100)
+      target.oninput=()=>{if(target.validity.valid)limit.setBounds(target.valueAsNumber,100)}
       config.save()
     }else if(!data.error){
       element(box,'p','Изменение квоты доступно на выключенной ВМ второго поколения при наличии одного доступного GPU-P устройства.','muted')

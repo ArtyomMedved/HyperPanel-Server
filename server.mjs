@@ -441,6 +441,8 @@ const server = createServer({requestTimeout: 120_000}, async (req, res) => {
         for (const vm of inventory.machines) rememberVm(vm.Id,vm.Name)
         status.switches = inventory.switches
         status.hostCpu = inventory.hostCpu
+        status.hostMemoryMiB = inventory.hostMemoryMiB
+        status.diskLimitGiB = inventory.diskLimitGiB
       } catch (error) {
         status.vmError = error.message
       }

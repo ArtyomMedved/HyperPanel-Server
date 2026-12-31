@@ -13,8 +13,8 @@ using System.Windows.Forms;
 using System.Linq;
 [assembly: TargetFramework(".NETFramework,Version=v4.7.1")]
 [assembly: AssemblyTitle("HyperPanel Server Setup")]
-[assembly: AssemblyVersion("0.3.0.2")]
-[assembly: AssemblyInformationalVersion("0.3.0-beta.2")]
+[assembly: AssemblyVersion("0.3.0.3")]
+[assembly: AssemblyInformationalVersion("0.3.0-beta.3")]
 
 class Setup : Form {
     static readonly string root = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
@@ -50,7 +50,12 @@ class Setup : Form {
         ClientSize=new Size(660,565); FormBorderStyle=FormBorderStyle.FixedDialog;
         MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen;
         BackColor=Color.FromArgb(14,24,37); ForeColor=Color.White;
-        Line(22,"HYPERPANEL    /    SERVER                                    0.3.0   BETA 2").ForeColor=mint;
+        Line(22,"HYPERPANEL    /    SERVER                                    0.3.0   BETA 3").ForeColor=mint;
+        FormClosing+=(s,e)=>{if(working)e.Cancel=true;};
+        if(!Pending() && Directory.Exists(target)){
+            DesktopPage();
+            return;
+        }
         Line(57,"Настроить сервер",54).Font=new Font("Segoe UI",21,FontStyle.Bold);
         description=Line(116,"Подготовка к установке на Windows 11 Pro x64.",58);
         var passwordLabel=Line(184,"Пароль панели · от 20 символов");
@@ -76,8 +81,97 @@ class Setup : Form {
         go.ForeColor=BackColor; go.Font=new Font(Font,FontStyle.Bold);
         go.Click+=Start;
         go.Enabled=false;
-        FormClosing+=(s,e)=>{if(working)e.Cancel=true;};
         Shown+=async (s,e)=>await CheckFeature(false);
+    }
+    enum DesktopMode { Status, Enable, Disable }
+    DesktopMode nextDesktopAction;
+    Button refreshDesktop;
+    Label desktopState;
+
+    void DesktopPage(){
+        Text="HyperPanel Server  •  Рабочий стол";
+        Line(57,"Рабочий стол этого ПК",54).Font=new Font("Segoe UI",21,FontStyle.Bold);
+        Line(116,"Панель уже установлена. Здесь можно настроить агент рабочего стола для текущей учётной записи Windows.",64);
+        desktopState=Line(190,"Проверяем состояние агента…",42);
+        desktopState.Font=new Font(Font,FontStyle.Bold);
+        desktopState.ForeColor=mint;
+        message=Line(236,"",82);
+        message.ForeColor=Color.LightSteelBlue;
+        Line(328,"Агент позволяет владельцу панели видеть экран этого ПК и управлять мышью и клавиатурой. После включения он запускается при входе в Windows. Пароль панели, сеть и виртуальные машины сохраняются.",112);
+        Place(bar,32,454,590,6,"");
+        refreshDesktop=Place(new Button(),32,483,220,50,"Проверить снова");
+        refreshDesktop.FlatStyle=FlatStyle.Flat;
+        Place(go,266,483,356,50,"Изменить настройку");
+        go.FlatStyle=FlatStyle.Flat;
+        go.BackColor=mint; go.ForeColor=BackColor; go.Font=new Font(Font,FontStyle.Bold);
+        refreshDesktop.Enabled=go.Enabled=false;
+        Shown+=async (s,e)=>await UpdateDesktop(DesktopMode.Status);
+        refreshDesktop.Click+=async (s,e)=>await UpdateDesktop(DesktopMode.Status);
+        go.Click+=async (s,e)=>{
+            var mode=nextDesktopAction;
+            if(working || mode==DesktopMode.Status)return;
+            string question=mode==DesktopMode.Enable
+                ? "Включить просмотр и управление этим ПК? Агент запустится сейчас и при следующих входах в Windows."
+                : "Отключить агент? Текущий доступ к рабочему столу прервётся, автоматический запуск прекратится.";
+            if(MessageBox.Show(this,question,"Рабочий стол HyperPanel",MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
+                await UpdateDesktop(mode);
+        };
+    }
+
+    static string DesktopOperation(DesktopMode mode){
+        if(File.Exists(target+@"\State\setup.pending") || !Directory.Exists(target))return "Incomplete";
+        try{CheckRuntime(true,true);}catch(Exception){return "Runtime";}
+        string temp=Path.Combine(root,"HyperPanelSetup-"+Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(temp);
+        try{
+            Extract(temp);
+            return Run(shell,"-NoLogo -NoProfile -NonInteractive -File \""+temp+"\\Desktop.ps1\" -Mode "+mode,null,120000);
+        }finally{
+            try{Directory.Delete(temp,true);}catch(IOException){}catch(UnauthorizedAccessException){}
+        }
+    }
+
+    async Task UpdateDesktop(DesktopMode mode){
+        if(working)return;
+        working=true;
+        refreshDesktop.Enabled=go.Enabled=false;
+        go.Text="Изменить настройку";
+        nextDesktopAction=DesktopMode.Status;
+        desktopState.Text=mode==DesktopMode.Status?"Проверяем состояние агента…":"Применяем настройку…";
+        message.Text="";
+        bar.Style=ProgressBarStyle.Marquee;
+        string state;
+        try{state=await Task.Run(()=>DesktopOperation(mode));}
+        catch(Exception){state="Error";}
+        finally{working=false;refreshDesktop.Enabled=true;bar.Style=ProgressBarStyle.Blocks;}
+
+        desktopState.Text="Изменение недоступно";
+        switch(state){
+            case "Off":
+            case "Disabled":
+                desktopState.Text="Рабочий стол отключён";
+                message.Text="Доступ к рабочему столу можно включить отдельно. Для управления виртуальными машинами агент не нужен.";
+                go.Text="Включить рабочий стол";
+                nextDesktopAction=DesktopMode.Enable;
+                break;
+            case "On":
+            case "Idle":
+                desktopState.Text="Рабочий стол включён";
+                message.Text=state=="On"?"Агент запущен в сеансе Windows.":"Агент настроен, но сейчас не запущен. Войдите в Windows заново и проверьте состояние.";
+                go.Text="Отключить рабочий стол";
+                nextDesktopAction=DesktopMode.Disable;
+                break;
+            case "Unsupported": message.Text="Версия или состав файлов сервера не соответствует поддерживаемым сборкам beta.2 и beta.3. Используйте совместимый мастер.";break;
+            case "Incomplete": message.Text="Не удалось подтвердить установку. Проверьте службу и файлы HyperPanel. Если установка не завершена, откройте мастер заново.";break;
+            case "Conflict": message.Text="Задача агента или файлы профиля не соответствуют этой установке и учётной записи. Проверьте, под кем выполнен вход в Windows.";break;
+            case "Runtime": message.Text="Проверьте установку PowerShell 7.4 или новее в стандартной папке.";break;
+            case "Busy": message.Text="Мастер уже работает или локальный порт 5191 занят. Повторите проверку позже.";break;
+            case "RolledBack": message.Text="Не удалось применить изменение. Прежняя настройка восстановлена. Проверьте состояние ещё раз.";break;
+            case "Repair": message.Text="Не удалось восстановить прежнее состояние. Проверьте агент и его задачу в планировщике Windows. Не удаляйте файлы вручную.";break;
+            default: message.Text="Не удалось подтвердить состояние агента. Проверьте установку HyperPanel и повторите проверку.";break;
+        }
+        go.Enabled=nextDesktopAction!=DesktopMode.Status;
     }
     static string ReadFeature(){
         return Run(sys+@"\WindowsPowerShell\v1.0\powershell.exe","-NoProfile -NonInteractive -Command \"$ErrorActionPreference='Stop'; (Get-WindowsOptionalFeature -Online -FeatureName Microsoft-Hyper-V-All).State.ToString()\"");
@@ -173,7 +267,7 @@ class Setup : Form {
                 file.ExtractToFile(path);
             }
         }
-        foreach(string key in new[]{"Install.ps1","Configure.ps1","rtc/hp-rtc.exe","scripts/HyperPanelService.cs","server.mjs"})
+        foreach(string key in new[]{"Install.ps1","Configure.ps1","Desktop.ps1","Update.ps1","rtc/hp-rtc.exe","scripts/HyperPanelService.cs","server.mjs"})
             if(!File.Exists(Path.Combine(dest,key)))throw new InvalidDataException(key);
     }
     static void CheckRuntime(bool powershell,bool required){

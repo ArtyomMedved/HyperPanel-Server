@@ -9,7 +9,7 @@ import zipfile
 
 BASE = Path(__file__).resolve().parents[1]
 OUT = BASE / 'dist'
-EXE = OUT / 'HyperPanel-Server-0.3.0-beta.2-Setup.exe'
+EXE = OUT / 'HyperPanel-Server-0.3.0-beta.3-Setup.exe'
 WINDOWS = os.name == 'nt'
 
 
@@ -51,6 +51,8 @@ def payload(folder):
                                        ('/' not in path and path.endswith(assets))):
                 add(path, path)
         add('installer/Configure.ps1', 'Configure.ps1')
+        for script in ('Desktop.ps1', 'Update.ps1'):
+            add('installer/'+script, script)
         add(rtc, 'rtc/hp-rtc.exe')
     return package
 
@@ -67,13 +69,24 @@ def main():
             sp.run([*csc, '-out:'+str(exe), 'installer/'+source+'.cs', 'installer/'+test+'.cs'], check=True)
             sp.run([*run, exe], check=True)
         package = payload(folder)
+        with zipfile.ZipFile(package) as archive:
+            names = archive.namelist()
+            if archive.testzip() or len(set(names)) != len(names):
+                raise ValueError('Invalid payload')
+            for name in ('Install.ps1', 'Update.ps1', 'Desktop.ps1', 'Configure.ps1',
+                         'server.mjs', 'scripts/vm-settings.ps1', 'rtc/hp-rtc.exe'):
+                if not archive.getinfo(name).file_size:
+                    raise ValueError(name)
         sp.run([*csc, '-target:winexe', '-win32icon:installer/setup.ico',
                 '-resource:'+str(package)+',server.zip', '-out:'+str(EXE),
                 'installer/Setup.cs', 'installer/InstallPlan.cs', 'installer/PackageDownload.cs'], check=True)
         sp.run([*run, EXE, '--check'], check=True)
-    digest = hashlib.sha256(EXE.read_bytes()).hexdigest()
-    Path(str(EXE)+'.sha256').write_bytes((digest+'  '+EXE.name+'\n').encode('ascii'))
-    print(digest, EXE)
+        portable = OUT / 'HyperPanel-Server-0.3.0-beta.3-Windows-x64.zip'
+        shutil.copyfile(package, portable)
+    for artifact in (EXE, portable):
+        digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+        Path(str(artifact)+'.sha256').write_bytes((digest+'  '+artifact.name+'\n').encode('ascii'))
+        print(digest, artifact)
 
 
 if __name__ == '__main__':

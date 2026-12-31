@@ -2,9 +2,9 @@
 
 <p align="center"><a href="https://github.com/ArtyomMedved/HyperPanel">Все компоненты</a>　 /　 <a href="https://artyommedved.github.io/HyperPanel/">Инструкция</a>　 /　 <a href="https://artyommedved.github.io/HyperPanel/#trust">Проверить файл</a>　 /　 <a href="https://github.com/ArtyomMedved/HyperPanel-Server/releases">Релизы</a></p>
 
-## Кандидат 0.3.0-beta.3 · Windows x64
+## Версия 0.3.0-beta.3 · Windows x64
 
-[Изменения](CHANGELOG.md). Ссылки на скачивание ниже пока ведут на опубликованную beta.2. Для проверки beta.3 используйте файлы одной сборки из CI. Сверьте SHA-256 обоих файлов с соответствующими контрольными суммами доверенной сборки.
+[Изменения](CHANGELOG.md) · [ZIP обновления с beta.2](https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.3/HyperPanel-Server-0.3.0-beta.3-Windows-x64.zip) · [SHA-256 архива](https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.3/HyperPanel-Server-0.3.0-beta.3-Windows-x64.zip.sha256)
 
 **Чистая установка.** Запустите `HyperPanel-Server-0.3.0-beta.3-Setup.exe` на тестовой Windows 11 Pro x64. Порядок действий описан ниже. Повторный запуск EXE на настроенной системе открывает параметры рабочего стола. Сам EXE не обновляет сервер.
 
@@ -28,9 +28,9 @@ pwsh -NoProfile -File .\Update.ps1 -Mode Rollback
 
 Поставьте сервер на **Windows 11 Pro x64** с поддержкой Hyper-V. Для управления с другого компьютера скачайте [HyperPanel Client](https://github.com/ArtyomMedved/HyperPanel-Client). Если сервер уже настроен, этот шаг можно пропустить.
 
-<a href="https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.2/HyperPanel-Server-0.3.0-beta.2-Setup.exe"><img width="54%" src="https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/host-exe.png" alt="Установить сервер Windows"></a>
+<a href="https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.3/HyperPanel-Server-0.3.0-beta.3-Setup.exe"><img width="54%" src="https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/host-exe.png" alt="Установить сервер Windows"></a>
 
-[Версия 0.3.0-beta.2](https://github.com/ArtyomMedved/HyperPanel-Server/releases/tag/v0.3.0-beta.2)　·　[SHA-256](https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.2/HyperPanel-Server-0.3.0-beta.2-Setup.exe.sha256)　·　[Исходный код мастера](installer/)
+[Версия 0.3.0-beta.3](https://github.com/ArtyomMedved/HyperPanel-Server/releases/tag/v0.3.0-beta.3)　·　[SHA-256](https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.3/HyperPanel-Server-0.3.0-beta.3-Setup.exe.sha256)　·　[Исходный код мастера](installer/)
 
 > Для чистой установки на тестовом ПК. EXE без подписи издателя. Сохраните резервную копию. На Windows проверены распаковка и открытие формы. Полная установка пока не подтверждена.
 
@@ -66,7 +66,7 @@ pwsh -NoProfile -File .\Update.ps1 -Mode Rollback
 <details>
 <summary>Если мастер остановился · сборки из develop</summary>
 
-Эти подсказки относятся к ветке `develop`. В опубликованной β 2 названия кнопок и порядок проверок могут отличаться.
+Эти подсказки относятся к мастеру beta.3.
 
 | Что вы видите | Что делать |
 | --- | --- |
@@ -119,7 +119,7 @@ node rtc-input.test.mjs
 
 Сборка создаёт Windows x64 EXE со встроенным архивом сервера и файл SHA-256 в dist. В Windows CI две последовательные сборки одного коммита должны совпасть при одинаковом окружении. Между разными версиями компилятора, Go и библиотек сжатия хеши могут различаться. Артефакт проверки доступен пять дней. Перед запуском сверьте хеш EXE с итогом соответствующего запуска Actions. Параметр `--check` проверяет распаковку во временной папке без установки.
 
-Для **новой сборки из этой ветки** доступна отдельная проверка загрузки. В опубликованной β 2 этого режима нет. Из каталога `dist` на Windows запустите в PowerShell
+Для **beta.3** доступна отдельная проверка загрузки. В опубликованной β 2 этого режима нет. Из каталога `dist` на Windows запустите в PowerShell
 
 ```powershell
 $check = Start-Process .\HyperPanel-Server-0.3.0-beta.3-Setup.exe -ArgumentList '--check-downloads' -Wait -PassThru -RedirectStandardOutput downloads.txt -RedirectStandardError errors.txt
@@ -154,7 +154,7 @@ node vm-cleanup.test.cjs
 
 ## Как изменить доступ к рабочему столу после установки
 
-Эта функция есть в мастере из текущей ветки. В опубликованном установщике beta.2 её ещё нет. Поддерживается завершённая установка Server 0.3.0 beta.2 или beta.3 со штатными файлами службы и агента.
+Эта функция есть в мастере beta.3. В опубликованном установщике beta.2 её ещё нет. Поддерживается завершённая установка Server 0.3.0 beta.2 или beta.3 со штатными файлами службы и агента.
 
 Войдите в Windows под своей учётной записью администратора и откройте новый мастер. Он покажет состояние агента. По умолчанию доступ выключен. Для включения нажмите **Включить рабочий стол** и подтвердите выбор. Владелец панели сможет видеть экран и управлять мышью и клавиатурой. Агент запустится сразу и при последующих входах этого пользователя.
 

@@ -32,20 +32,21 @@ pwsh -NoProfile -File .\Update.ps1 -Mode Rollback
 
 [Версия 0.3.0-beta.3](https://github.com/ArtyomMedved/HyperPanel-Server/releases/tag/v0.3.0-beta.3)　·　[SHA-256](https://github.com/ArtyomMedved/HyperPanel-Server/releases/download/v0.3.0-beta.3/HyperPanel-Server-0.3.0-beta.3-Setup.exe.sha256)　·　[Исходный код мастера](installer/)
 
-> Для чистой установки на тестовом ПК. EXE без подписи издателя. Сохраните резервную копию. На Windows проверены распаковка и открытие формы. Полная установка пока не подтверждена.
+> Для чистой установки на тестовом ПК. EXE без подписи издателя. Сохраните резервную копию. Мастер beta.3 проверен на Windows 11 Pro с уже установленными Hyper-V, PowerShell 7, Node.js и Tailscale.
 
 ## Четыре шага в мастере
 
 ![Настройка пароля, диска и доступа к рабочему столу в HyperPanel Server](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup-guide.gif)
 
-[Открыть исходное окно](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup-01.png)　·　[Посмотреть пример заполнения](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup-02.png)
+[Проверка Hyper-V](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup-00.png)　·　[Открыть форму](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup-01.png)　·　[Посмотреть пример заполнения](https://raw.githubusercontent.com/ArtyomMedved/HyperPanel/main/media/setup-02.png)
 
-На снимках показан мастер Windows с демонстрационными данными. Упоминание Mac в версии β 2 относится и к клиенту Windows.
+На снимках мастера beta.3 показаны демонстрационный диск и маска пароля. Если Hyper-V уже включён, мастер сразу откроет форму.
 
-1. **Пароль.** Придумайте отдельный пароль от 20 символов и повторите его.
-2. **Хранилище.** Выберите локальный диск NTFS. Для новых данных мастер создаст папку `HyperPanelData`.
-3. **Рабочий стол.** Оставьте флажок снятым, если нужен только доступ к виртуальным машинам.
-4. **Установка.** Подтвердите права администратора при запуске. Нажмите «Установить». После запроса на перезагрузку снова откройте мастер.
+1. **Hyper-V.** Если мастер предложит включить компонент, подтвердите действие, перезагрузите Windows и снова откройте EXE.
+2. **Пароль.** Придумайте отдельный пароль от 20 символов и повторите его.
+3. **Хранилище.** Выберите локальный диск NTFS. Для новых данных мастер создаст папку `HyperPanelData`.
+4. **Рабочий стол.** Оставьте флажок снятым, если нужен только доступ к виртуальным машинам.
+Подтвердите права администратора при запуске мастера. После заполнения формы нажмите «Установить».
 
 Войдите в Tailscale и подтвердите Serve, если появится запрос. В конце мастер покажет адрес. Скопируйте его в [клиент на Windows или Mac](https://github.com/ArtyomMedved/HyperPanel-Client).
 
@@ -64,7 +65,7 @@ pwsh -NoProfile -File .\Update.ps1 -Mode Rollback
 [Если установка остановилась](https://artyommedved.github.io/HyperPanel/#faq)　·　[Сообщить об ошибке](https://github.com/ArtyomMedved/HyperPanel-Server/issues/new)
 
 <details>
-<summary>Если мастер остановился · сборки из develop</summary>
+<summary>Если мастер остановился · beta.3</summary>
 
 Эти подсказки относятся к мастеру beta.3.
 

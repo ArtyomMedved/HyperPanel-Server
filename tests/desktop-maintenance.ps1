@@ -14,6 +14,11 @@ function Fail-Once($stage) {
     }
 }
 
+function Resolve-LocalDesktopSid($account) {
+    if (!$script:localSid) { throw 'Unknown account' }
+    return $script:localSid
+}
+
 function Test-PanelInstallation($c) { return $script:installed }
 function Test-DesktopPort { return $script:occupied -or $script:scheduled.State -eq 'Running' }
 function Get-DesktopTask($c) {
@@ -27,7 +32,7 @@ function Register-DesktopTask($c) {
     if ($script:scheduled) { throw 'Duplicate registration' }
     $script:scheduled = @{
         TaskName=$c.Task; TaskPath='\'; State='Ready'
-        Principal=@{UserId=$c.User.User.Value; RunLevel='Limited'; LogonType='Interactive'}
+        Principal=@{UserId='Owner'; RunLevel='Limited'; LogonType='Interactive'}
         Actions=@{Execute=$c.Shell; Arguments=$c.Arguments; WorkingDirectory=$c.Root}
         Triggers=@{CimClass=@{CimClassName='MSFT_TaskLogonTrigger'}; UserId=$c.User.Name; Enabled=$true}
         Settings=@{MultipleInstances='IgnoreNew'}
@@ -76,7 +81,8 @@ try {
     $occupied = $false
     $scheduled = $null
     $mutations = 0
-    $fakeUser = @{Name='LAB\Owner'; User=@{Value='S-1-5-21-123'}}
+    $fakeUser = @{Name=([Environment]::MachineName + '\Owner'); User=@{Value='S-1-5-21-123'}}
+    $localSid = $fakeUser.User.Value
     $c = New-DesktopContext (Join-Path $base.FullName 'Program Files') (Join-Path $base.FullName 'Local') $fakeUser
     foreach ($dir in @((Join-Path $c.Root 'scripts'),(Join-Path $c.State 'lan'),(Split-Path $c.Node),(Split-Path $c.Shell))) {
         $null = [IO.Directory]::CreateDirectory($dir)
@@ -158,7 +164,30 @@ try {
     $scenario = 'foreign task'
     $scheduled.Principal.UserId = 'LAB\Other'
     Check Disable Conflict -ReadOnly
-    $scheduled.Principal.UserId = $fakeUser.User.Value
+    foreach ($id in $fakeUser.User.Value,$fakeUser.Name,'owner') {
+        $scheduled.Principal.UserId = $id
+        Check Status On -ReadOnly
+    }
+    foreach ($id in 'Other','FOREIGN\Owner','S-1-5-21-999') {
+        $scheduled.Principal.UserId = $id
+        Check Disable Conflict -ReadOnly
+    }
+    $scheduled.Principal.UserId = 'Owner'
+    $scenario = 'unverified local SID'
+    foreach ($localSid in 'S-1-5-21-999',$null) {
+        Check Disable Conflict -ReadOnly
+    }
+    $localSid = $fakeUser.User.Value
+    $scenario = 'short trigger'
+    $scheduled.Triggers.UserId = 'Owner'
+    Check Disable Conflict -ReadOnly
+    $scenario = 'domain user with same short name'
+    $originalName = $fakeUser.Name
+    $fakeUser.Name = 'FOREIGN\Owner'
+    $scheduled.Triggers.UserId = $fakeUser.Name
+    Check Disable Conflict -ReadOnly
+    $fakeUser.Name = $originalName
+    $scheduled.Triggers.UserId = $originalName
     $scenario = 'foreign profile'
     [IO.File]::WriteAllText($c.LocalKey,('x' * 80))
     Check Disable Conflict -ReadOnly

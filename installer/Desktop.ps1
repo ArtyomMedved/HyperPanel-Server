@@ -54,13 +54,28 @@ function Test-DesktopVersion($c) {
     return $true
 }
 
+function Resolve-LocalDesktopSid([string]$account) {
+    $local = [Security.Principal.NTAccount]::new([Environment]::MachineName,$account)
+    return $local.Translate([Security.Principal.SecurityIdentifier]).Value
+}
+
+function Test-DesktopPrincipal($c,[string]$id) {
+    if ([string]::IsNullOrWhiteSpace($id)) { return $false }
+    if ($id -in @($c.User.User.Value,$c.User.Name)) { return $true }
+    # Task Scheduler can return a bare local name even when registered by SID.
+    $qualified = [Environment]::MachineName + '\' + $id
+    if (![string]::Equals($qualified,$c.User.Name,[StringComparison]::OrdinalIgnoreCase)) { return $false }
+    try { return (Resolve-LocalDesktopSid $id) -eq $c.User.User.Value }
+    catch { return $false }
+}
+
 function Test-DesktopTask($c,$task) {
     $ids = @($c.User.User.Value,$c.User.Name)
     if (@($task.Actions).Count -ne 1 -or @($task.Triggers).Count -ne 1) { return $false }
     $a = @($task.Actions)[0]
     $t = @($task.Triggers)[0]
     return ($task.TaskName -eq $c.Task -and $task.TaskPath -eq '\' -and
-        $task.Principal.UserId -in $ids -and $task.Principal.RunLevel -eq 'Limited' -and
+        (Test-DesktopPrincipal $c $task.Principal.UserId) -and $task.Principal.RunLevel -eq 'Limited' -and
         $task.Principal.LogonType -eq 'Interactive' -and
         $a.Execute -eq $c.Shell -and
         $a.Arguments -ceq $c.Arguments -and $a.WorkingDirectory -eq $c.Root -and

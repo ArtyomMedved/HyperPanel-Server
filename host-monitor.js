@@ -70,9 +70,15 @@
     const grid = add(parent,'div','','grid host-monitor-grid')
     const processes=card(parent,'Процессы')
     processes.hidden=true
-    const label=add(processes,'label','Сортировка ')
+    const controls=add(processes,'div','','row')
+    const label=add(controls,'label','Сортировка ')
     const order=add(label,'select')
     for (const [value,title] of [['cpu','CPU'],['memory','Память'],['io','Ввод и вывод']]) order.append(new Option(title,value))
+    const count=add(controls,'span','','muted')
+    const toggle=add(controls,'button')
+    toggle.type='button'
+    let expanded=false
+    toggle.onclick=()=>{expanded=!expanded;drawProcesses()}
     const wrap=add(processes,'div','','table-wrap')
     const table=add(wrap,'table','','table')
     const head=add(add(table,'thead'),'tr')
@@ -83,18 +89,28 @@
 
     function drawProcesses() {
       rows.replaceChildren()
-      const sorted=[...(latest?.processes || [])].sort((a,b)=>(b[order.value]??-1)-(a[order.value]??-1)).slice(0,15)
+      const sorted=[...(latest?.processes || [])].sort((a,b)=>
+        (b[order.value]??-1)-(a[order.value]??-1) || a.pid-b.pid)
+      const visible=expanded ? sorted : sorted.slice(0,15)
       processes.hidden=!sorted.length
-      for(const proc of sorted){
+      count.textContent='Показано '+visible.length+' из '+sorted.length+' в замере'
+      toggle.hidden=sorted.length<=15
+      toggle.textContent=expanded?'Показать первые 15':'Показать все из замера'
+      toggle.setAttribute('aria-expanded',String(expanded && !toggle.hidden))
+      for(const proc of visible){
         const row=add(rows,'tr')
         for(const cell of [proc.name,String(proc.pid),percent(proc.cpu),gib(proc.memory),rate(proc.io)]) add(row,'td',cell)
       }
     }
 
     function render(data) {
-      latest=data
-      grid.replaceChildren()
-      const cpu=card(grid,'Процессор')
+      // Reject malformed samples before changing the last good dashboard.
+      const record=value=>value!==null && typeof value==='object' && !Array.isArray(value)
+      if(!Number.isFinite(data?.time) || !record(data.cpu) || !Array.isArray(data.cpu.logical) ||
+         !record(data.memory) || !['disks','network','gpus','engines','processes'].every(key=>
+           Array.isArray(data[key]) && data[key].every(record))) throw new Error('Invalid sample')
+      const next=document.createDocumentFragment()
+      const cpu=card(next,'Процессор')
       add(cpu,'div',percent(data.cpu.load),'metric')
       if (data.cpu.name) add(cpu,'p',data.cpu.name,'muted')
       if (data.cpu.threads) add(cpu,'p',data.cpu.cores+' ядер · '+data.cpu.threads+' потоков','muted')
@@ -102,7 +118,7 @@
       const logical=add(cpu,'div','','cpu-threads')
       for(const [i,value] of data.cpu.logical.entries()) bar(logical,'CPU '+i,value)
 
-      const ram=card(grid,'Память Windows')
+      const ram=card(next,'Память Windows')
       add(ram,'div',data.memory.available == null?'—':gib(data.memory.available)+' доступно','metric')
       const used = Number.isFinite(data.memory.available) && ramTotal > 0
         ? Math.max(0,100*(ramTotal-data.memory.available)/ramTotal) : null
@@ -128,9 +144,8 @@
         const list=add(ram,'dl','','key-list')
         for (const proc of largest) { add(list,'dt',proc.name+' · '+proc.pid); add(list,'dd',gib(proc.memory)) }
       }
-      if (Number.isFinite(data.memory.available)) updateMemory(data.memory.available)
 
-      const gpu=card(grid,'Графика')
+      const gpu=card(next,'Графика')
       if(data.gpus.length) add(gpu,'div',percent(data.gpus[0].load),'metric')
       history(gpu,trends.gpu,data.gpus[0]?.load,'Видеокарта','#f3be7d')
       if(!data.gpus.length) add(gpu,'p','Счётчики GPU недоступны.','muted')
@@ -142,19 +157,22 @@
       }
       for(const engine of data.engines.filter(item=>['3D','Copy','VideoDecode','VideoEncode','Compute'].includes(item.name))) bar(gpu,engine.name,engine.load)
 
-      const disks=card(grid,'Дисковая активность')
+      const disks=card(next,'Дисковая активность')
       if(!data.disks.length) add(disks,'p','Счётчики дисков недоступны.','muted')
       for(const disk of data.disks){
         bar(disks,disk.name,disk.load)
         add(disks,'p','Чтение '+rate(disk.read)+' · запись '+rate(disk.write),'muted')
       }
 
-      const network=card(grid,'Сеть')
+      const network=card(next,'Сеть')
       if(!data.network.length) add(network,'p','Счётчики сети недоступны.','muted')
       for(const adapter of data.network.filter((item,i)=>i<4 || item.received || item.sent)){
         add(network,'p',adapter.name)
         add(network,'p','↓ '+rate(adapter.received)+' · ↑ '+rate(adapter.sent),'muted')
       }
+      grid.replaceChildren(next)
+      latest=data
+      if (Number.isFinite(data.memory.available)) updateMemory(data.memory.available)
       drawProcesses()
       const missing=[
         [Number.isFinite(data.cpu.load),'CPU'],[Number.isFinite(data.memory.available),'память'],
@@ -173,9 +191,12 @@
       try {
         const response=await fetch('/api/host/metrics',{headers:{'X-HyperPanel':'1'},signal:AbortSignal.any([lifetime.signal,AbortSignal.timeout(14000)])})
         if(!response.ok) throw new Error()
-        render(await response.json())
+        const sample=await response.json()
+        if(!lifetime.signal.aborted)render(sample)
       } catch {
-        if(!lifetime.signal.aborted) status.textContent=latest ?
+        if(lifetime.signal.aborted)return
+        status.classList.add('warning')
+        status.textContent=latest ?
           'Не удалось обновить счётчики. Показан замер '+new Date(latest.time).toLocaleTimeString('ru') :
           'Счётчики сервера пока недоступны.'
       } finally {

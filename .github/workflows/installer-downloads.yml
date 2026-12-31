@@ -1,0 +1,70 @@
+name: Installer HTTPS downloads
+on:
+  push:
+    branches: ['codex/**']
+    paths: ['installer/**', '.github/workflows/installer-downloads.yml']
+  pull_request:
+    paths: ['installer/**', '.github/workflows/installer-downloads.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  download:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: '24.21.0'
+          package-manager-cache: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: rtc/go.mod
+          cache-dependency-path: rtc/go.sum
+      - name: Build the full installer twice and verify embedded payload and SHA-256
+        shell: pwsh
+        run: |
+          $exe = 'dist/HyperPanel-Server-0.3.0-beta.3-Setup.exe'
+          $zip = 'dist/HyperPanel-Server-0.3.0-beta.3-Windows-x64.zip'
+          $hashes = foreach ($pass in 1,2) {
+            python installer/build.py | Out-Host
+            if ($LASTEXITCODE) { throw 'Installer build or extraction failed' }
+            $hash = (Get-FileHash $exe -Algorithm SHA256).Hash
+            if ((Get-Content "$exe.sha256" -Raw).Trim() -ne "$hash  $(Split-Path $exe -Leaf)") { throw 'Invalid checksum file' }
+            $payload = (Get-FileHash $zip -Algorithm SHA256).Hash
+            if ((Get-Content "$zip.sha256" -Raw).Trim() -ne "$payload  $(Split-Path $zip -Leaf)") { throw 'Invalid ZIP checksum' }
+            "$hash $payload"
+          }
+          if ($hashes[0] -ne $hashes[1]) { throw 'Installer builds differ' }
+          "Commit $(git rev-parse HEAD) · SHA-256 $($hashes[0])" >> $env:GITHUB_STEP_SUMMARY
+      - name: Exercise WebClient in the full x64 installer without UAC or MSI execution
+        shell: pwsh
+        run: |
+          $exe = (Resolve-Path 'dist/HyperPanel-Server-0.3.0-beta.3-Setup.exe').Path
+          $out = "$env:RUNNER_TEMP\download-out.txt"
+          $err = "$env:RUNNER_TEMP\download-err.txt"
+          $process = Start-Process -FilePath $exe -ArgumentList '--check-downloads' -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -Wait
+          $lines = Get-Content $out
+          $lines
+          Get-Content $err
+          if ($process.ExitCode -ne 0) { throw 'MSI download or verification failed' }
+          if ($lines -notcontains 'Framework: .NETFramework,Version=v4.7.1' -or $lines -notcontains 'SecurityProtocol: SystemDefault') {
+            throw 'Unexpected .NET Framework or TLS defaults'
+          }
+          foreach ($name in 'PowerShell 7','Node.js','Tailscale') {
+            if ($lines -notcontains "$name SHA-256 OK") { throw "Missing verification for $name" }
+          }
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: HyperPanel-Server-x64-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            dist/HyperPanel-Server-0.3.0-beta.3-Setup.exe
+            dist/HyperPanel-Server-0.3.0-beta.3-Setup.exe.sha256
+            dist/HyperPanel-Server-0.3.0-beta.3-Windows-x64.zip
+            dist/HyperPanel-Server-0.3.0-beta.3-Windows-x64.zip.sha256
+          retention-days: 5
+          if-no-files-found: error

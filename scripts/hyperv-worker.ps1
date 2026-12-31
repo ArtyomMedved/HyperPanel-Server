@@ -135,13 +135,14 @@ function Invoke-MachineRequest($request) {
                 machines = @(Get-VM | ForEach-Object { Get-MachineSummary $_ })
                 switches = @(Get-PanelSwitches)
                 hostCpu = [Environment]::ProcessorCount
+                hostMemoryMiB = Get-PanelMemoryMiB
+                diskLimitGiB = Get-PanelDiskLimitGiB
             }
         }
         'create' {
             if ($request.name -isnot [string] -or $request.name -cnotmatch '^[\p{L}\d][\p{L}\d _-]{0,47}$' -or
-                $request.name.EndsWith(' ') -or $request.memoryMiB -isnot [long] -or
-                $request.memoryMiB -lt 512 -or $request.memoryMiB -gt 8192) {
-                throw 'Допустимы 1–48 букв, цифр, пробелов, дефисов и подчёркиваний, а также 512–8192 МиБ памяти.'
+                $request.name.EndsWith(' ')) {
+                throw 'Допустимы 1–48 букв, цифр, пробелов, дефисов и подчёркиваний.'
             }
             if (Get-VM | Where-Object Name -EQ $request.name) { throw 'ВМ с таким именем уже существует.' }
             $generation = $request.generation ?? 2L
@@ -153,16 +154,18 @@ function Invoke-MachineRequest($request) {
                 throw 'Некорректный флажок гостевого доступа.'
             }
             if ($null -ne $request.cpuCount) {
-                Assert-SettingInteger $request.cpuCount 1 ([Environment]::ProcessorCount) 'Число vCPU'
+                Assert-SettingInteger $request.cpuCount 1 (Get-PanelCpuLimit $generation) 'Число vCPU'
                 Assert-SettingInteger $request.cpuLimit 1 100 'Лимит CPU, %'
             }
             if ($request.checkpointType -and $request.checkpointType -cnotin 'Disabled','Standard','Production','ProductionOnly') {
                 throw 'Некорректный тип контрольных точек.'
             }
-            if ($request.dynamicMemory -and $null -ne $request.memoryMin) {
-                Assert-SettingInteger $request.memoryMin 32 $request.memoryMiB 'Минимальная память, МиБ'
-                Assert-SettingInteger $request.memoryMax $request.memoryMiB 1048576 'Максимальная память, МиБ'
+            # Older clients omit both bounds. Supply explicit host-safe values.
+            if ($request.dynamicMemory -and $null -eq $request.memoryMin -and $null -eq $request.memoryMax) {
+                $request.memoryMin = 32L
+                $request.memoryMax = [Math]::Min(1048576L, [long](Get-PanelMemoryMiB))
             }
+            Assert-PanelMemory $request.memoryMiB $request.dynamicMemory $request.memoryMin $request.memoryMax -Create
             if ($request.gpuQuota) {
                 if ($generation -ne 2) { throw 'GPU-P требует ВМ второго поколения.' }
                 Assert-SettingInteger $request.gpuQuota.targetPercent 1 100 'Целевая квота GPU, %'
@@ -186,9 +189,7 @@ function Invoke-MachineRequest($request) {
             if ($null -eq $request.diskGiB) {
                 $parameters.NoVHD = $true
             } else {
-                if ($request.diskGiB -isnot [long] -or $request.diskGiB -lt 8 -or $request.diskGiB -gt 2048) {
-                    throw 'Размер диска должен быть от 8 до 2048 ГиБ.'
-                }
+                Assert-PanelDiskSize $request.diskGiB
                 $diskName = 'HyperPanel-' + [guid]::NewGuid().ToString('N') + '.vhdx'
                 $parameters.NewVHDPath = Join-Path $hostConfig.VirtualHardDiskPath $diskName
                 $parameters.NewVHDSizeBytes = $request.diskGiB * 1GB
@@ -203,7 +204,7 @@ function Invoke-MachineRequest($request) {
                 Save-PanelOwner $machine $parameters.NewVHDPath -New
                 if ($null -ne $request.dynamicMemory) {
                     $memory = @{ VM = $machine; DynamicMemoryEnabled = $request.dynamicMemory }
-                    if ($request.dynamicMemory -and $null -ne $request.memoryMin) {
+                    if ($request.dynamicMemory) {
                         $memory.MinimumBytes = $request.memoryMin * 1MB
                         $memory.MaximumBytes = $request.memoryMax * 1MB
                     }

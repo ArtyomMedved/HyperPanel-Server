@@ -77,8 +77,8 @@ export function desktopAuth(password) {
       return true
     },
     async handle(req,res) {
-      if (req.method === 'GET' && req.url === '/desktop/ready.png') {
-        res.writeHead(200,{'Content-Type':'image/png'}).end(icon)
+      if (req.method === 'GET' && /^\/desktop\/ready\.png(?:\?attempt=[1-9][0-9]{0,8})?$/.test(req.url)) {
+        res.writeHead(200,{'Content-Type':'image/png','Cache-Control':'no-store'}).end(icon)
         return true
       }
       if (req.method === 'GET' && req.url === '/desktop/screen.css') {

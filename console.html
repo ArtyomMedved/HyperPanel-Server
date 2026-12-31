@@ -8,35 +8,176 @@
 <link rel="icon" href="/app-icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/app-icon-192.png">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#0c1017;color:#eef3fb;font:15px/1.5 "Segoe UI",sans-serif}main{width:min(1120px,96%);margin:24px auto}header,.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:12px}h1{font-size:22px;margin:0;flex:1}a{color:#61dec8}button{padding:9px 14px;border:1px solid #36485a;border-radius:6px;color:#eef3fb;background:#202e40;cursor:pointer}button:disabled{opacity:.5}#display{display:flex;justify-content:center;align-items:center;min-height:180px;background:#050609;border:1px solid #294052;border-radius:8px;outline:none;overflow:hidden}#display:focus{border-color:#61dec8;box-shadow:0 0 0 2px #61dec850}img{display:block;width:auto;max-width:100%;max-height:76vh;object-fit:contain;touch-action:none;user-select:none}img[hidden]{display:none}p{color:#a7b6cb;margin:8px 0}
-</style>
-<style>
-#frame{width:min(100%,calc(76vh * var(--screen-ratio,1.33333)));height:auto;max-height:none}
-#display:fullscreen #frame{width:min(100%,calc(100vh * var(--screen-ratio,1.33333)))}
-#frame{display:block;touch-action:none;user-select:none}#frame[hidden]{display:none}
-#display{position:relative}#remote-pointer{position:absolute;pointer-events:none;width:10px;height:10px;background:#7ee4d0;border:1px solid #071b1d;box-shadow:0 0 0 1px #fff;border-radius:50%;transform:translate(-50%,-50%)}
-#extra-keys{margin-top:10px}#extra-keys summary{cursor:pointer;color:#a7b6cb;padding:6px 0}
-.key-grid{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}.key-grid button{min-width:44px;min-height:44px;justify-content:center}
+:root {
+  color-scheme: dark;
+  --bg: #0c131e;
+  --surface: #141f2e;
+  --line: #2a384b;
+  --muted: #a7b9cf;
+  --text: #ebf2fc;
+  --accent: #76e7cf;
+  --active: #143937;
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 -apple-system, "Segoe UI", system-ui, sans-serif }
+#viewer {
+  display: grid;
+  height: 100vh;
+  height: 100dvh;
+  grid-template: auto minmax(180px,1fr) auto / minmax(0,1fr);
+  margin: 0;
+  padding: 0 clamp(10px,1.35vw,22px);
+  max-width: none;
+}
+#viewer header, #viewer .toolbar, .key-grid, .settings-row, .diagnostics, footer {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+#viewer header { padding: 12px 0; gap: 14px }
+.identity { min-width: 0; flex: 1 }
+.identity small { display: block; color: var(--muted); font-size: 12px }
+#viewer h1 { margin: 0; font-size: 18px; line-height: 1.3; font-weight: 630; letter-spacing: -.35px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+svg { flex: none; width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linejoin: round; stroke-linecap: round }
+#viewer :is(button,a,select) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  color: var(--text); background: var(--surface); border: 1px solid var(--line);
+  padding: 8px 13px; border-radius: 9px; min-height: 38px; cursor: pointer;
+  font: inherit; font-weight: 550; text-decoration: none;
+}
+#viewer .icon { width: 38px; padding: 0 }
+#viewer .toolbar button:where(:not(#focus)), #viewer #back { background: transparent; border-color: transparent; color: #c6d4e5 }
+#viewer :is(button:enabled,a,select):hover, #viewer #back:hover, #viewer .shelf :is(button:enabled,a,select):hover { background: #233449; color: white; border-color: #3a526a }
+#viewer .toolbar button[aria-expanded=true] { border-color: #356a66; background: var(--active); color: var(--accent) }
+#viewer :is(a,select,button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+#viewer button:disabled { cursor: not-allowed; color: #8797aa }
+#viewer #focus:enabled { color: #082b24; background: var(--accent); border-color: var(--accent); font-weight: 630 }
+#viewer #focus:enabled:hover { background: #99f5e1 }
+#viewer #focus[aria-pressed=true]:enabled { background: #40282e; color: #ffc0b7; border-color: #80464a }
+#focus[aria-pressed=true] .start, #focus:not([aria-pressed=true]) .stop { display: none }
+#fullscreen { margin-left: 4px }
+#fullscreen svg { width: 20px; height: 20px }
+.shelf { padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; margin-bottom: 12px }
+.key-grid, .settings-row, .diagnostics { flex-wrap: wrap }
+#viewer .shelf :is(button,a,select) { background: #1d2c3e; border-color: #34465c }
+#viewer .key-grid button { min-width: 44px; min-height: 44px }
+.settings-row { gap: 12px 20px }
+.settings-row label { display: flex; align-items: center; gap: 8px; color: var(--muted) }
+.settings-row label:last-of-type { margin-right: auto }
+.diagnostics, #viewer .telemetry { display: flex; flex-wrap: wrap; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); gap: 4px 20px }
+.diagnostics { margin-top: 12px }
+.diagnostics span:empty { display: none }
+#viewer .telemetry { margin: 0; min-height: 0 }
+#viewer #display {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  background: #05080e; border: 1px solid var(--line); border-radius: 12px; overflow: hidden;
+  container-type: size; outline: none;
+}
+#viewer #display:focus { border-color: var(--accent); box-shadow: 0 0 0 2px #76e7cf38 }
+#viewer #display:fullscreen { border: none; border-radius: 0; box-shadow: none }
+#viewer #display[data-state=connecting]::before {
+  content: ""; width: 26px; height: 26px; border: 3px solid #253548; border-top-color: var(--accent); border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg) } }
+@media (prefers-reduced-motion: reduce) { #viewer #display[data-state=connecting]::before { animation: none } }
+#viewer #display #frame {
+  display: block; touch-action: none; user-select: none;
+  width: min(100%,calc(100cqh * var(--screen-ratio,1.33333))); height: auto; max-height: 100%;
+}
+#remote-pointer { position: absolute; pointer-events: none; width: 10px; height: 10px; background: var(--accent); border: 1px solid #071b1d; box-shadow: 0 0 0 1px #fff; border-radius: 50%; transform: translate(-50%,-50%) }
+footer { padding: 10px 4px; min-height: 40px; font-size: 13px; color: var(--muted); overflow-wrap: anywhere }
+footer::before { content: ""; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #eab96d }
+#display[data-state=live] + footer::before { background: var(--accent); box-shadow: 0 0 0 4px #76e7cf17 }
+footer p { margin: 0 }
+#inputStatus { margin-left: auto; text-align: right; color: var(--text) }
+#inputStatus:empty { display: none }
+@media (max-width: 860px) {
+  #viewer #keys-toggle span, #viewer #settings-toggle span { display: none }
+  #viewer .toolbar :is(#keys-toggle,#settings-toggle) { width: 40px; padding: 0 }
+  #viewer .toolbar { gap: 4px }
+}
+@media (max-width: 640px) {
+  #viewer header { flex-wrap: wrap; padding: 8px 0; gap: 8px }
+  #viewer h1 { font-size: 16px }
+  #viewer .toolbar { width: 100%; gap: 6px }
+  #viewer #focus { margin-right: auto; font-size: 13px; padding-inline: 8px; line-height: 1.15 }
+  #viewer .toolbar button:not(#focus) { flex-shrink: 0 }
+  #viewer .toolbar :is(button,#keys-toggle,#settings-toggle) { min-width: 44px; min-height: 44px }
+  #viewer .settings-row label { width: 100%; justify-content: space-between; margin: 0 }
+  #viewer .settings-row :is(button,select,a) { min-height: 44px; font-size: 14px }
+  .settings-row select { width: 60% }
+  #viewer .shelf { padding: 8px; margin-bottom: 8px }
+  .settings-row { gap: 8px }
+  .key-grid { gap: 5px }
+  #viewer .key-grid button { padding: 6px }
+  #fullscreen { margin: 0 }
+  footer { flex-wrap: wrap; font-size: 12px; padding-inline: 2px }
+  #status { flex: 1 }
+  #inputStatus { width: 100%; text-align: left; padding-left: 15px }
+}
+@media (max-width: 370px) {
+  #focus svg { display: none }
+  #viewer .toolbar { gap: 2px }
+}
+@media (max-height: 490px) {
+  #viewer header { padding-block: 4px }
+  .identity small { display: none }
+  footer { min-height: 32px; padding-block: 4px; font-size: 12px }
+}
 </style>
 <script src="/app.js" defer></script>
 <script src="/console.js" defer></script>
 </head>
-<body><main>
-<header><a href="/vms">← Виртуальные машины</a><h1>Консоль ВМ</h1><a id="guest-access" hidden>SSH / RDP</a></header>
-<div class="toolbar"><button id="focus" disabled>Передать ввод в ВМ</button><button id="cad" disabled>Ctrl+Alt+Del</button><button id="escape" disabled>Esc в ВМ</button>
-<label>Видео <select id="transport"><option value="auto">WebRTC · авто</option><option value="https">HTTPS · JPEG</option></select></label>
-<label>Качество <select id="quality"><option value="stream-low">Плавное</option><option value="stream">Чёткое</option></select></label><button id="fullscreen" hidden>На весь экран</button><span id="fps"></span><span id="latency"></span><span id="inputMode"></span></div>
-<div id="display" tabindex="0" aria-label="Экран виртуальной машины"><img id="frame" hidden alt="Экран ВМ" draggable="false"></div>
-<details id="extra-keys">
-<summary>Клавиши для сенсорного экрана</summary>
-<div class="key-grid">
-<button type="button" data-key="Escape" disabled>Esc</button><button type="button" data-key="Tab" disabled>Tab</button>
+<body><main id="viewer">
+<div>
+<header>
+  <a id="back" class="icon" href="/vms" aria-label="Виртуальные машины" title="Виртуальные машины">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+  </a>
+  <div class="identity"><small id="context">Виртуальная машина</small><h1>Консоль ВМ</h1></div>
+  <div class="toolbar" role="group" aria-label="Управление экраном">
+    <button id="focus" disabled>
+      <svg class="start" aria-hidden="true" viewBox="0 0 24 24"><path d="m4 3 16 8-7 2-2 7z"/></svg>
+      <svg class="stop" aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>
+      <span>Передать ввод</span>
+    </button>
+    <button id="keys-toggle" aria-label="Клавиши" title="Клавиши" aria-controls="extra-keys" aria-expanded="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M6 12h.1m3.9 0h.1m3.9 0h.1m3.9 0h.1M8 15h8"/></svg>
+      <span>Клавиши</span>
+    </button>
+    <button id="settings-toggle" aria-label="Параметры" title="Параметры" aria-controls="settings" aria-expanded="false">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h8m6 0h2M4 17h2m6 0h8"/><circle cx="15" cy="7" r="3"/><circle cx="9" cy="17" r="3"/></svg>
+      <span>Параметры</span>
+    </button>
+    <button id="fullscreen" class="icon" hidden title="На весь экран" aria-label="На весь экран">
+      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>
+    </button>
+  </div>
+</header>
+<section class="shelf key-grid" id="extra-keys" aria-label="Клавиши" hidden>
+<button id="cad" disabled>Ctrl+Alt+Del</button><button id="escape" disabled>Esc</button>
+<button type="button" data-key="Tab" disabled>Tab</button>
 <button type="button" data-key="Enter" disabled>Enter</button><button type="button" data-key="Backspace" disabled>Backspace</button>
 <button type="button" data-key="ArrowLeft" aria-label="Стрелка влево" disabled>←</button><button type="button" data-key="ArrowUp" aria-label="Стрелка вверх" disabled>↑</button>
 <button type="button" data-key="ArrowDown" aria-label="Стрелка вниз" disabled>↓</button><button type="button" data-key="ArrowRight" aria-label="Стрелка вправо" disabled>→</button>
 <button type="button" data-key="KeyC" data-mod="ctrl" disabled>Ctrl+C</button><button type="button" data-key="F2" disabled>F2</button><button type="button" data-key="F12" disabled>F12</button>
+</section>
+<section class="shelf" id="settings" aria-label="Параметры" hidden>
+  <div class="settings-row">
+    <label>Видео <select id="transport"><option value="auto">WebRTC · авто</option><option value="https">HTTPS · JPEG</option></select></label>
+    <label>Качество <select id="quality"><option value="stream-low">Плавное</option><option value="stream">Чёткое</option></select></label>
+    <a id="guest-access" hidden>SSH / RDP</a>
+    <button id="reconnect">Переподключить</button>
+  </div>
+  <div class="diagnostics"><span id="fps"></span><span id="latency"></span><span id="inputMode"></span></div>
+</section>
 </div>
-</details>
-<p id="status" role="status">Подключение…</p>
-<p id="inputStatus" role="status"></p>
+<div id="display" tabindex="0" aria-label="Экран виртуальной машины"><img id="frame" hidden alt="Экран ВМ" draggable="false"></div>
+<footer>
+  <p id="status" role="status">Подключение…</p>
+  <p id="inputStatus" role="status"></p>
+</footer>
 </main></body></html>

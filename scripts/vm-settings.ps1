@@ -9,6 +9,61 @@ function Get-PanelDiskSlot($disk) {
     "$($disk.ControllerType):$($disk.ControllerNumber):$($disk.ControllerLocation)"
 }
 
+function Get-PanelMemoryMiB {
+    try {
+        $os = Get-CimInstance -ClassName Win32_OperatingSystem -Property TotalVisibleMemorySize -ErrorAction Stop
+        if ($os.TotalVisibleMemorySize -gt 0) { return [long][Math]::Floor($os.TotalVisibleMemorySize / 1024) }
+    } catch { Write-Verbose $_.Exception.Message }
+    return 0
+}
+
+function Get-PanelCpuLimit($generation, [int]$processors = [Environment]::ProcessorCount) {
+    if ($generation -eq 1) { return [Math]::Min(64, $processors) }
+    return [Math]::Min(2048, $processors)
+}
+
+function Get-PanelDiskLimitGiB($vhd) {
+    # Never infer the volume of an existing disk from the panel data directory.
+    try {
+        $allocated = 0L
+        if ($null -eq $vhd) {
+            # Both directories are local, direct children, and must not be mount points.
+            Assert-PanelFolder $panelRoot
+            Assert-PanelFolder $panelDisks
+            $volume = Get-Volume -DriveLetter $panelDisks[0] -ErrorAction Stop
+        } else {
+            if (!$vhd.Path -or !$vhd.Size -or !$vhd.FileSize) { return 0 }
+            $volume = Get-Volume -FilePath $vhd.Path -ErrorAction Stop
+            # A dynamic VHDX may occupy much less than its configured capacity.
+            $allocated = [Math]::Min([long]$vhd.FileSize, [long]$vhd.Size)
+        }
+        if ($null -eq $volume.SizeRemaining -or $volume.SizeRemaining -lt 0) { return 0 }
+        $limit = [Math]::Floor(($allocated + [decimal]$volume.SizeRemaining) / 1GB)
+        return [long][Math]::Min(2048D, $limit)
+    } catch {
+        Write-Verbose $_.Exception.Message
+        return 0
+    }
+}
+
+function Assert-PanelMemory($startup, $dynamic, $minimum, $maximum, [switch]$Create) {
+    $hostMiB = Get-PanelMemoryMiB
+    $low = if ($Create) { 512 } else { 128 }
+    $high = if ($Create) { 8192 } else { 32768 }
+    if ($hostMiB -lt $low) { throw 'Проверь доступную память хоста и обнови страницу.' }
+    Assert-SettingInteger $startup $low ([Math]::Min($high, [int]$hostMiB)) 'Память при запуске, МиБ'
+    if ($dynamic) {
+        Assert-SettingInteger $minimum 32 $startup 'Минимальная память, МиБ'
+        Assert-SettingInteger $maximum $startup ([Math]::Min(1048576, [int]$hostMiB)) 'Максимальная память, МиБ'
+    }
+}
+
+function Assert-PanelDiskSize($sizeGiB, $vhd) {
+    $limit = Get-PanelDiskLimitGiB $vhd
+    if ($limit -lt 8) { throw 'Проверь свободное место на томе VHDX и обнови страницу.' }
+    Assert-SettingInteger $sizeGiB 8 $limit 'Размер диска, ГиБ'
+}
+
 function Get-PanelGpu($machine) {
     $hostModels = @(Get-CimInstance Win32_VideoController | Select-Object -ExpandProperty Name)
     $client = (Get-CimInstance Win32_OperatingSystem).ProductType -eq 1
@@ -85,6 +140,8 @@ function Get-MachineDetails($machine) {
         availableDisks = @(if($machine.State -eq 'Off'){Get-PanelFreeDisks | ForEach-Object Name})
         tpm = if($machine.Generation -eq 2){(Get-VMSecurity -VM $machine).TpmEnabled}
         hostCpu = [Environment]::ProcessorCount
+        hostMemoryMiB = Get-PanelMemoryMiB
+        diskLimitGiB = Get-PanelDiskLimitGiB
         general = @{
             notes = $machine.Notes
             startAction = $machine.AutomaticStartAction.ToString()
@@ -102,12 +159,14 @@ function Get-MachineDetails($machine) {
             $vhd = if ($_.Path) {
                 try { Get-VHD -Path $_.Path } catch { Write-Verbose $_.Exception.Message }
             }
+            $canGrow = [bool]($vhd.VhdFormat -eq 'VHDX' -and $vhd.VhdType -ne 'Differencing')
             @{
                 file = [IO.Path]::GetFileName($_.Path)
                 slot = Get-PanelDiskSlot $_
                 capacity = $vhd.Size
                 fileSize = $vhd.FileSize
-                canGrow = [bool]($vhd.VhdFormat -eq 'VHDX' -and $vhd.VhdType -ne 'Differencing')
+                canGrow = $canGrow
+                growLimitGiB = if ($canGrow) { Get-PanelDiskLimitGiB $vhd } else { 0 }
             }
         })
         adapters = @(Get-VMNetworkAdapter -VM $machine | ForEach-Object {
@@ -172,21 +231,19 @@ function Invoke-MachineSettings($machine, $request) {
             if ($settingsForFirmware.Count) { Set-VMFirmware -VM $machine @settingsForFirmware }
         }
         'cpu' {
-            Assert-SettingInteger $settings.count 1 ([Environment]::ProcessorCount) 'Число vCPU'
+            Assert-SettingInteger $settings.count 1 (Get-PanelCpuLimit $machine.Generation) 'Число vCPU'
             Assert-SettingInteger $settings.maximum 1 100 'Предел CPU, %'
             Set-VMProcessor -VM $machine -Count $settings.count -Maximum $settings.maximum
         }
         'memory' {
-            Assert-SettingInteger $settings.startup 128 32768 'Память при запуске, МиБ'
             if ($settings.dynamic -isnot [bool]) { throw 'Выбери режим памяти.' }
+            Assert-PanelMemory $settings.startup $settings.dynamic $settings.minimum $settings.maximum
             $params = @{
                 VM = $machine
                 DynamicMemoryEnabled = $settings.dynamic
                 StartupBytes = $settings.startup * 1MB
             }
             if ($settings.dynamic) {
-                Assert-SettingInteger $settings.minimum 32 $settings.startup 'Минимальная память, МиБ'
-                Assert-SettingInteger $settings.maximum $settings.startup 1048576 'Максимальная память, МиБ'
                 $params.MinimumBytes = $settings.minimum * 1MB
                 $params.MaximumBytes = $settings.maximum * 1MB
             }
@@ -216,10 +273,9 @@ function Invoke-MachineSettings($machine, $request) {
             else { Set-VMNetworkAdapterVlan -VMNetworkAdapter $adapter -Access -VlanId $settings.id }
         }
         'addDisk' {
-            Assert-SettingInteger $settings.sizeGiB 8 2048 'Размер диска, ГиБ'
             $root = $panelDisks
             if ($root.TrimEnd('\') -ne $panelDisks) {throw 'Проверь каталог VHDX.'}
-            Assert-PanelFolder $panelDisks
+            Assert-PanelDiskSize $settings.sizeGiB
             $file = 'HyperPanel-' + [guid]::NewGuid().ToString('N') + '.vhdx'
             $path = Join-Path $root $file
             $null = New-VHD -Path $path -Dynamic -SizeBytes ($settings.sizeGiB * 1GB)
@@ -228,7 +284,6 @@ function Invoke-MachineSettings($machine, $request) {
             catch { throw "Файл $file создан, но не подключён. $($_.Exception.Message)" }
         }
         'growDisk' {
-            Assert-SettingInteger $settings.sizeGiB 8 2048 'Размер диска, ГиБ'
             if ($settings.slot -isnot [string]) { throw 'Выбери виртуальный диск.' }
             if (Get-VMSnapshot -VM $machine) { throw 'Сначала удали контрольные точки этой ВМ.' }
             $disk = Get-VMHardDiskDrive -VM $machine | Where-Object { (Get-PanelDiskSlot $_) -ceq $settings.slot }
@@ -237,6 +292,7 @@ function Invoke-MachineSettings($machine, $request) {
             if ($vhd.VhdFormat -ne 'VHDX' -or $vhd.VhdType -eq 'Differencing') {
                 throw 'Увеличение доступно для обычного VHDX без разностного диска.'
             }
+            Assert-PanelDiskSize $settings.sizeGiB $vhd
             $size = $settings.sizeGiB * 1GB
             if ($size -le $vhd.Size) { throw 'Новый размер должен быть больше текущего.' }
             Resize-VHD -Path $disk.Path -SizeBytes $size

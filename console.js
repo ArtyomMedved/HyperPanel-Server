@@ -118,6 +118,7 @@ function send(event, repeated = false) {
   if (!sending && !inputTimer) inputTimer = setTimeout(flushInput, 2)
 }
 
+let httpsInputError
 async function flushInput() {
   inputTimer = undefined
   if (sending || !connected || (host && !control && pendingInput[0]?.event.kind!=='release')) return
@@ -129,7 +130,10 @@ async function flushInput() {
   if (!events.length) return
   sending = true
   const click = host && events.some(event=>event.kind==='click')
-  if (click) get('inputStatus').textContent = 'Отправляем клик…'
+  const status = get('inputStatus')
+  const currentStream = stream
+  if (click) status.textContent = 'Отправляем клик…'
+  const previousMessage = status.firstChild
   try {
     const reply = await fetch(base + 'consoleInput', {
       method: 'POST',
@@ -138,15 +142,21 @@ async function flushInput() {
       signal: AbortSignal.timeout(host ? 5000 : 2500)
     })
     if (!reply.ok) throw Error((await reply.json()).error || 'Ввод не принят.')
-    if (click) get('inputStatus').textContent = 'Windows приняла клик.'
-    else if (!host) get('inputStatus').textContent = ''
+    if (stream !== currentStream) return
+    if (host && status.firstChild !== previousMessage) return
+    if (click) status.textContent = 'Windows приняла клик.'
+    // Clear only the previous HTTPS failure, not newer queue warnings or click feedback.
+    else if (!host || status.firstChild === httpsInputError) status.textContent = ''
+    httpsInputError = undefined
   } catch (error) {
+    if (stream !== currentStream) return
     if (host) {
       for (let i=pendingInput.length-1;i>=0;i--) {
         if (pendingInput[i].event.kind==='move') pendingInput.splice(i,1)
       }
     } else pendingInput.length = 0
-    get('inputStatus').textContent = error.message || 'Не удалось передать ввод.'
+    status.textContent = error.message || 'Не удалось передать ввод.'
+    httpsInputError = status.firstChild
   } finally {
     sending = false
     if (pendingInput.length) inputTimer = setTimeout(flushInput, 0)

@@ -136,6 +136,9 @@ function overview() {
   const volumeGrid=node(volumes,'div','','grid')
   for(const disk of inventory.disks) if(disk.Size) meter(volumeGrid,'Том ' + disk.DeviceID,disk.Size,disk.FreeSpace)
 }
+// Keep the view when an operation or a manual refresh replaces the inventory.
+// Names and filter values stay in this document, never in URLs or storage.
+const vmView = {query:'',state:'',sort:'name'}
 function machines() {
   heading('Виртуальные машины',inventory.hostName)
   if (!inventory.vmError) link(get('actions'),'Создать ВМ','/vms/new','button primary')
@@ -143,22 +146,81 @@ function machines() {
     node(content,'p',inventory.vmError || 'Виртуальных машин пока нет.',inventory.vmError ? 'card warning' : 'card')
     return
   }
-  const body=table(content,['Имя','Состояние','Ресурсы','Действия'])
-  for (const vm of inventory.machines) {
-    const row=node(body,'tr')
-    link(node(row,'td'),vm.Name,vmUrl(vm.Id))
-    const state = node(row,'td')
-    node(state,'span',states[vm.State] || vm.State,'badge'+(vm.State==='Running'?' running':''))
-    if(vm.Busy)node(state,'p','Занята: '+(vm.Status || 'операция Hyper‑V'),'warning')
-    node(row,'td',vm.ProcessorCount+' vCPU · '+gib(vm.MemoryAssigned))
-    const actions=node(node(row,'td'),'div','','row')
-    if (vm.State==='Running') link(actions,'Консоль',consoleUrl(vm))
-    link(actions,'Подключиться',vmUrl(vm.Id)+'&section=connection')
-    if (['Off','Saved'].includes(vm.State)) button(actions,'Запустить',run('start',vm.Id))
-    if (vm.State==='Paused') button(actions,'Продолжить',run('resume',vm.Id))
-    link(actions,'Настройки',vmUrl(vm.Id))
-    if(vm.State==='Off'&&!vm.Busy)button(actions,'Удалить полностью',()=>purgeVM(vm.Id),'warning')
-    if(vm.State==='Off')button(actions,'Снять с регистрации',run('remove',vm.Id,'Удалить ВМ «'+vm.Name+'» из Hyper‑V? Файлы VHDX сохранятся.'),'warning')
+  const all=inventory.machines
+  const tools=node(content,'div','','vm-tools')
+  const search=labeled(tools,'Поиск')
+  Object.assign(search,{id:'vm-search',type:'search',placeholder:'Имя виртуальной машины',value:vmView.query,autocomplete:'off'})
+  const filter=choices(tools,'Состояние',[
+    ['Все состояния',''],['Работает','Running'],['Выключена','Off'],['На паузе','Paused'],
+    ['Сохранена','Saved'],['Занята','Busy']
+  ],vmView.state)
+  filter.id='vm-state'
+  const order=choices(tools,'Сортировка',[
+    ['По имени','name'],['Сначала высокий CPU','cpu'],['Сначала больше памяти','memory']
+  ],vmView.sort)
+  order.id='vm-sort'
+  const summary=node(content,'div','','vm-summary')
+  const count=node(summary,'span')
+  count.setAttribute('role','status')
+  const reset=button(summary,'Сбросить фильтры',()=>{
+    search.value=filter.value=''
+    draw()
+    search.focus()
+  })
+  const results=node(content,'div','','vm-results')
+  const names=new Intl.Collator('ru',{numeric:true,sensitivity:'base'})
+  function draw(){
+    Object.assign(vmView,{query:search.value,state:filter.value,sort:order.value})
+    const query=search.value.trim().toLowerCase()
+    const state=filter.value
+    const key={cpu:'CPUUsage',memory:'MemoryAssigned'}[order.value]
+    const rows=all.filter(vm=>vm.Name.toLowerCase().includes(query) &&
+      (!state || (state==='Busy' ? vm.Busy : vm.State===state)))
+    rows.sort((a,b)=>(key && ((b[key] ?? -1)-(a[key] ?? -1))) || names.compare(a.Name,b.Name))
+    reset.hidden=!state && !search.value
+    count.textContent='Показано '+rows.length+' из '+all.length+' · Работает '+all.filter(vm=>vm.State==='Running').length
+    results.replaceChildren()
+    if(!rows.length){
+      node(results,'p','Совпадений нет. Измени имя или выбери другое состояние.','card muted')
+      return
+    }
+    const body=table(results,['Имя','Состояние','Процессор','Память','Действия'])
+    for(const vm of rows) machineRow(body,vm)
+  }
+  search.oninput=filter.onchange=order.onchange=draw
+  draw()
+}
+
+function machineRow(body,vm){
+  const row=node(body,'tr')
+  const name=node(row,'td')
+  link(name,vm.Name,vmUrl(vm.Id))
+  if(vm.Generation) node(name,'small','Поколение '+vm.Generation)
+  const state=node(row,'td')
+  const badge=node(state,'span',states[vm.State] || vm.State,'badge')
+  badge.dataset.state=vm.State
+  if(vm.Busy)node(state,'small','Занята · '+(vm.Status || 'операция Hyper‑V'),'warning')
+  const cpu=node(row,'td',Number.isFinite(vm.CPUUsage) ? vm.CPUUsage+'%' : '—')
+  if(vm.ProcessorCount)node(cpu,'small',vm.ProcessorCount+' vCPU')
+  const ram=node(row,'td',Number.isFinite(vm.MemoryAssigned) ? gib(vm.MemoryAssigned) : '—')
+  node(ram,'small','Выделено')
+  const actions=node(node(row,'td'),'div','','row')
+  if(vm.State==='Running') link(actions,'Консоль',consoleUrl(vm),'button')
+  if(!vm.Busy && ['Off','Saved'].includes(vm.State)) button(actions,'Запустить',run('start',vm.Id))
+  if(!vm.Busy && vm.State==='Paused') button(actions,'Продолжить',run('resume',vm.Id))
+  const more=node(actions,'details')
+  more.name='vm-actions'
+  const toggle=node(more,'summary','Ещё')
+  toggle.title='Действия с ВМ «'+vm.Name+'»'
+  more.onkeydown=event=>{
+    if(event.key==='Escape'){more.open=false;toggle.focus()}
+  }
+  const menu=node(more,'div','','vm-options')
+  link(menu,'Настройки',vmUrl(vm.Id))
+  link(menu,'Подключиться',vmUrl(vm.Id)+'&section=connection')
+  if(vm.State==='Off' && !vm.Busy){
+    button(menu,'Снять с регистрации',run('remove',vm.Id,'Удалить ВМ «'+vm.Name+'» из Hyper‑V? Файлы VHDX сохранятся.'),'warning')
+    button(menu,'Удалить полностью',()=>purgeVM(vm.Id),'warning')
   }
 }
 function connections(){
@@ -380,6 +442,8 @@ function wizard() {
   const box=node(split,'article','','card')
   node(box,'h2',steps[step])
   const form=node(box,'form','','form')
+  const limits=window.resourceLimits(inventory,draft.generation)
+  let blocked=false
   let commit=()=>{}
   if(step===0){
     const input=labeled(form,'Имя ВМ')
@@ -398,34 +462,42 @@ function wizard() {
       if(draft.generation===1) draft.secureBoot='keep'
     }
   } else if(step===2){
-    const count=number(form,'Виртуальные процессоры',Math.min(draft.cpuCount,inventory.hostCpu || 1),1,inventory.hostCpu || 1)
-    const cap=number(form,'Лимит CPU, %',draft.cpuLimit,1,100)
-    const input=number(form,'Память при запуске, МиБ',draft.memoryMiB,512,8192)
-    const dynamic=node(node(form,'label','Динамическая память','inline'),'input')
-    Object.assign(dynamic,{type:'checkbox',checked:draft.dynamicMemory})
-    const minimum=number(form,'Минимальная память, МиБ',draft.memoryMin,32,input.value)
-    const maximum=number(form,'Максимальная память, МиБ',draft.memoryMax,input.value,1048576)
-    dynamic.onchange=input.oninput=()=>{
-      minimum.max=input.value
-      maximum.min=input.value
-      for(const field of [minimum,maximum]){field.disabled=!dynamic.checked;field.parentElement.hidden=!dynamic.checked}
-    }
-    dynamic.onchange()
-    commit=()=>{
-      draft.cpuCount=Number(count.value);draft.cpuLimit=Number(cap.value)
-      draft.memoryMiB=Number(input.value);draft.dynamicMemory=dynamic.checked
-      draft.memoryMin=Number(minimum.value);draft.memoryMax=Number(maximum.value)
+    if(!limits.cpu || limits.ram<512){
+      node(form,'p','Не хватает данных о процессоре или памяти хоста либо доступно меньше 512 МиБ. Обнови страницу.','warning')
+      blocked=true
+    } else {
+      const field=window.resourceField
+      node(form,'p','Логические процессоры · '+inventory.hostCpu+'　Память хоста · '+inventory.hostMemoryMiB.toLocaleString('ru')+' МиБ','muted')
+      const count=field(form,'Виртуальные процессоры','cpuCount',Math.min(draft.cpuCount,limits.cpu),1,limits.cpu)
+      const cap=field(form,'Лимит CPU, %','cpuLimit',draft.cpuLimit,1,100)
+      const input=field(form,'Память при запуске, МиБ','memoryMiB',Math.min(draft.memoryMiB,limits.ram),512,Math.min(limits.ram,8192))
+      const dynamic=node(node(form,'label','Динамическая память','inline'),'input')
+      Object.assign(dynamic,{type:'checkbox',checked:draft.dynamicMemory})
+      const minimum=field(form,'Минимальная память, МиБ','memoryMin',draft.memoryMin,32,input.valueAsNumber)
+      const maximum=field(form,'Максимальная память, МиБ','memoryMax',Math.min(draft.memoryMax,limits.ram),input.valueAsNumber,limits.ram)
+      window.linkMemory(input,minimum,maximum,dynamic)
+      commit=()=>{
+        draft.cpuCount=Number(count.value);draft.cpuLimit=Number(cap.value)
+        draft.memoryMiB=Number(input.value);draft.dynamicMemory=dynamic.checked
+        draft.memoryMin=Number(minimum.value);draft.memoryMax=Number(maximum.value)
+      }
     }
   } else if(step===3){
     const select=choices(form,'Виртуальный коммутатор',[['Не подключать',''],...inventory.switches.map(item=>[item.name,item.id])],draft.switchId)
     commit=()=>{draft.switchId=select.value}
   } else if(step===4){
     const create=node(node(form,'label','Создать динамический VHDX','inline'),'input')
-    Object.assign(create,{type:'checkbox',checked:draft.diskGiB!==null})
-    const size=number(form,'Размер диска, ГиБ',draft.diskGiB ?? 32,8,2048)
-    create.onchange=()=>{size.disabled=!create.checked;size.parentElement.hidden=!create.checked}
-    create.onchange()
-    commit=()=>{draft.diskGiB=create.checked?Number(size.value):null}
+    Object.assign(create,{type:'checkbox',checked:limits.disk>=8 && draft.diskGiB!==null,disabled:limits.disk<8})
+    if(limits.disk<8){
+      node(form,'p','Для VHDX нужно от 8 ГиБ. Места недостаточно или том недоступен. Можно продолжить без диска.','warning')
+      commit=()=>{draft.diskGiB=null}
+    } else {
+      const size=window.resourceField(form,'Размер диска, ГиБ','diskGiB',Math.min(draft.diskGiB ?? 32,limits.disk),8,limits.disk)
+      const hint=node(form,'p','Предел учитывает свободное место на томе VHDX. Динамический диск растёт по мере записи.','muted')
+      create.onchange=()=>{size.disabled=!create.checked;size.parentElement.hidden=hint.hidden=!create.checked}
+      create.onchange()
+      commit=()=>{draft.diskGiB=create.checked?Number(size.value):null}
+    }
   } else if(step===5){
     const iso=choices(form,'Установочный ISO',[['Установить операционную систему позже',''],...(inventory.images||[]).map(item=>[item.Name,item.Name])],draft.iso)
     const boot=draft.generation===2 ? choices(form,'Secure Boot',[
@@ -435,10 +507,10 @@ function wizard() {
   } else if(step===6){
     const gpu=node(node(form,'label','Подключить экспериментальный GPU-P','inline'),'input')
     Object.assign(gpu,{type:'checkbox',checked:Boolean(draft.gpuQuota),disabled:draft.generation!==2})
-    const target=number(form,'Целевая квота VRAM, %',draft.gpuQuota?.targetPercent ?? 25,1,100)
-    const limit=number(form,'Верхний предел VRAM, %',draft.gpuQuota?.limitPercent ?? 50,target.value,100)
+    const target=window.resourceField(form,'Целевая квота VRAM, %','targetPercent',draft.gpuQuota?.targetPercent ?? 25,1,100)
+    const limit=window.resourceField(form,'Верхний предел VRAM, %','limitPercent',draft.gpuQuota?.limitPercent ?? 50,target.valueAsNumber,100)
     gpu.onchange=target.oninput=()=>{
-      limit.min=target.value
+      if(target.validity.valid)limit.setBounds(target.valueAsNumber,100)
       for(const field of [target,limit]){field.disabled=!gpu.checked||gpu.disabled;field.parentElement.hidden=field.disabled}
     }
     gpu.onchange()
@@ -453,7 +525,7 @@ function wizard() {
       draft.guestAccess=remote.checked;draft.checkpointType=checkpoint.value
     }
   } else {
-    lineList(form,[['Имя',draft.name],['Поколение',draft.generation],['Память',draft.memoryMiB+' МиБ'+(draft.dynamicMemory?' · динамическая':'')],
+    lineList(form,[['Имя',draft.name],['Поколение',draft.generation],['Память',draft.memoryMiB+' МиБ'+(draft.dynamicMemory?' · диапазон '+draft.memoryMin+'–'+draft.memoryMax+' МиБ':'')],
       ['Сеть',inventory.switches.find(item=>item.id===draft.switchId)?.name || 'Отключена'],['Диск',draft.diskGiB===null?'Без диска':draft.diskGiB+' ГиБ · динамический VHDX'],
       ['CPU',draft.cpuCount+' vCPU · до '+draft.cpuLimit+'%'],['Установка',draft.iso || 'Позже'],
       ['Secure Boot',({keep:'По умолчанию',windows:'Windows',uefi:'Сторонние сертификаты UEFI',off:'Выключен'})[draft.secureBoot]],
@@ -465,9 +537,10 @@ function wizard() {
   else button(foot,'Назад',()=>{if(!busy){if(form.checkValidity())commit();step--;render()}})
   const next=node(foot,'button',step===steps.length-1 ? 'Создать ВМ' : 'Далее','primary')
   next.type='submit'
+  next.disabled=blocked
   form.onsubmit=async event=>{
     event.preventDefault()
-    if(busy || commit()===false) return
+    if(blocked || busy || commit()===false) return
     if(step<steps.length-1){step++;render();return}
     busy=true
     next.disabled=true

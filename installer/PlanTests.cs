@@ -8,6 +8,39 @@ static class PlanTests {
         throw new Exception("Expected refusal");
     }
     static void Main(){
+        // Simulate reopening the wizard and a stale Enable button without touching Windows.
+        string state="Disabled";
+        int reads=0, enables=0;
+        Func<string> read=()=>{reads++;return state;};
+        Action enable=()=>{enables++;state="EnablePending";};
+        Check(InstallPlan.Preflight(true,read)==SetupStep.Resume);
+        Check(InstallPlan.EnableHyperV(true,read,enable)==SetupStep.Resume);
+        Check(InstallPlan.Preflight(true,read,true)==SetupStep.Resume);
+        Check(InstallPlan.EnableHyperV(true,read,enable,true)==SetupStep.Resume);
+        Check(InstallPlan.Preflight(false,read,true)==SetupStep.Blocked);
+        Check(InstallPlan.EnableHyperV(false,read,enable,true)==SetupStep.Blocked);
+        Check(reads==0 && enables==0);
+        Check(InstallPlan.Preflight(false,read)==SetupStep.Enable);
+        Check(InstallPlan.EnableHyperV(false,read,enable)==SetupStep.Restart);
+        Check(enables==1);
+        foreach(string pending in new[]{"EnablePending","DisablePending"}){
+            state=pending;
+            Check(InstallPlan.Preflight(false,read)==SetupStep.Restart);
+            Check(InstallPlan.EnableHyperV(false,read,enable)==SetupStep.Restart);
+        }
+        state="Enabled";
+        Check(InstallPlan.Preflight(false,read)==SetupStep.Install);
+        Check(InstallPlan.EnableHyperV(false,read,enable)==SetupStep.Install);
+        foreach(string unknown in new string[]{null,"","Unknown","Enabled\nextra"}){
+            state=unknown;
+            Check(InstallPlan.Preflight(false,read)==SetupStep.Retry);
+            Check(InstallPlan.EnableHyperV(false,read,enable)==SetupStep.Retry);
+        }
+        Func<string> failedRead=()=>{throw new InvalidOperationException("Read failed");};
+        Check(InstallPlan.Preflight(false,failedRead)==SetupStep.Retry);
+        Check(InstallPlan.EnableHyperV(false,failedRead,enable)==SetupStep.Retry);
+        Check(enables==1);
+
         Check(InstallPlan.Options(false,false,false,false,"D",true)==" -Drive D -Desktop");
         Check(InstallPlan.Options(false,false,false,false,"C",false)==" -Drive C");
         Check(InstallPlan.Options(true,true,true,true,"",true)==" -Resume");

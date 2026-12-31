@@ -176,3 +176,104 @@ window.confirmPanelAction = (() => {
     }
   }
 })()
+
+// A single submitted value, with a second, unnamed control for coarse changes.
+window.resourceField = (parent, title, name, value, min, max) => {
+  const box = document.createElement('div')
+  box.className = 'resource-field'
+  parent.append(box)
+  const add = (tag, text='') => {
+    const item = document.createElement(tag)
+    item.textContent = text
+    box.append(item)
+    return item
+  }
+  const label = add('label', title)
+  const id = 'resource-' + document.querySelectorAll('.resource-field').length
+  const field = add('input')
+  Object.assign(field, {type:'number', inputMode:'numeric', required:true, id, name, value})
+  label.htmlFor = id
+  const slider = add('input')
+  slider.type = 'range'
+  slider.setAttribute('aria-label',title + ' · шкала')
+  const hint = add('small')
+  hint.id = id + '-range'
+  field.setAttribute('aria-describedby',hint.id)
+  const note = add('small')
+  note.setAttribute('role','status')
+  const format = n => n.toLocaleString('ru')
+  function display(message='') {
+    const n = field.valueAsNumber
+    slider.value = Number.isFinite(n) ? n : field.min
+    note.textContent = message || (field.validity.rangeUnderflow || field.validity.rangeOverflow ||
+      field.validity.stepMismatch ? 'Укажи целое число в пределах шкалы.' : '')
+  }
+  field.setBounds = (lower, upper) => {
+    for (const control of [field,slider]) Object.assign(control,{min:lower,max:upper})
+    slider.disabled = upper === lower
+    hint.textContent = format(lower) + ' – ' + format(upper)
+    display()
+  }
+  field.setBounds(min,max)
+  field.addEventListener('input',()=>{
+    if (/^0\d/.test(field.value)) field.value = field.value.replace(/^0+(?=\d)/,'')
+    if (field.valueAsNumber > Number(field.max)) {
+      field.value = field.max
+      display('Выбран максимум для этого поля.')
+    } else display()
+  })
+  // Reject decimal/exponent input and handle very long pastes before native
+  // number inputs convert an overflowing value to the empty string.
+  field.addEventListener('beforeinput',event=>{
+    if (event.data && !/^\d+$/.test(event.data) && event.cancelable) event.preventDefault()
+  })
+  field.onpaste = event => {
+    const raw = event.clipboardData.getData('text').trim()
+    if (/^0\d+$/.test(raw) && Number(raw)<=Number(field.max)) {
+      event.preventDefault()
+      field.value = String(Number(raw))
+      field.dispatchEvent(new Event('input',{bubbles:true}))
+      return
+    }
+    if (!/^\d+$/.test(raw) || Number(raw)>Number(field.max)) {
+      event.preventDefault()
+      if (!/^\d+$/.test(raw)) {
+        note.textContent = 'Вставь целое число без единиц измерения.'
+        return
+      }
+      field.value = field.max
+      field.dispatchEvent(new Event('input',{bubbles:true}))
+      display('Выбран максимум для этого поля.')
+    }
+  }
+  slider.oninput = () => {
+    field.value = slider.value
+    field.dispatchEvent(new Event('input',{bubbles:true}))
+  }
+  return field
+}
+
+window.resourceLimits = (host,generation) => {
+  const limit = (n,cap) => Number.isSafeInteger(n) && n>0 ? Math.min(n,cap) : 0
+  return {
+    cpu:limit(host.hostCpu,Number(generation)===1 ? 64 : 2048),
+    ram:limit(host.hostMemoryMiB,1048576),
+    disk:limit(host.diskLimitGiB,2048)
+  }
+}
+
+window.linkMemory = (startup,minimum,maximum,dynamic) => {
+  const refresh = () => {
+    for (const field of [minimum,maximum]) {
+      field.disabled = !dynamic.checked
+      field.parentElement.hidden = field.disabled
+    }
+    if (!startup.validity.valid) return
+    const n = startup.valueAsNumber
+    minimum.setBounds(32,n)
+    maximum.setBounds(n,Number(maximum.max))
+  }
+  startup.addEventListener('input',refresh)
+  dynamic.onchange = refresh
+  refresh()
+}

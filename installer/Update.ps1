@@ -5,7 +5,7 @@ $ErrorActionPreference = 'Stop'
 
 # Only the changed application files. The service, RTC, agent and state stay in place.
 function Get-UpdateManifest {
-    # SHA-256 from the published beta.2 Setup payload and the beta.3 ZIP, respectively.
+    # SHA-256 from the published beta.2 Setup payload and the beta.3.1 ZIP, respectively.
     [ordered]@{
         'app.js' = @(
             '09777073eac6a6f48b9c142e222a4dcb39426a1050bfb75f5a237d08f39d1d30',
@@ -111,7 +111,7 @@ function Invoke-PanelUpdate($root, $payload, [ValidateSet('Apply','Rollback')]$o
     foreach ($dir in $payload,(Join-Path $payload 'scripts')) { Assert-PlainPath $dir $true }
     foreach ($name in $files.Keys) {
         if ((Get-UpdateHash (Join-Path $payload $name)) -ne $files[$name][1]) {
-            throw "Файл $name не соответствует пакету beta.3."
+            throw "Файл $name не соответствует пакету beta.3.1."
         }
     }
     foreach ($dir in $backup,(Join-Path $backup 'scripts')) {

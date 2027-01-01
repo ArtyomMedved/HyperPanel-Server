@@ -24,7 +24,7 @@ function Verify-Version($index) {
 $base = [IO.Directory]::CreateTempSubdirectory('HyperPanel update ')
 try {
     $root = Join-Path $base.FullName 'HyperPanel'
-    $payload = Join-Path $base.FullName 'Server beta.3'
+    $payload = Join-Path $base.FullName 'Server beta.3.1'
     $manifest = Get-UpdateManifest
     if ($Beta2Zip) {
         $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $Beta2Zip).Path)

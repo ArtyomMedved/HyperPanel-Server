@@ -32,7 +32,7 @@ function Register-DesktopTask($c) {
     if ($script:scheduled) { throw 'Duplicate registration' }
     $script:scheduled = @{
         TaskName=$c.Task; TaskPath='\'; State='Ready'
-        Principal=@{UserId='Owner'; RunLevel='Limited'; LogonType='Interactive'}
+        Principal=@{UserId='Owner'; RunLevel='Highest'; LogonType='Interactive'}
         Actions=@{Execute=$c.Shell; Arguments=$c.Arguments; WorkingDirectory=$c.Root}
         Triggers=@{CimClass=@{CimClassName='MSFT_TaskLogonTrigger'}; UserId=$c.User.Name; Enabled=$true}
         Settings=@{MultipleInstances='IgnoreNew'}
@@ -56,7 +56,7 @@ function Set-DesktopTask($c,$operation) {
 
 function Wait-DesktopState($c,$expected) {
     if ($script:fault -eq 'ReplaceKey') {
-        [IO.File]::WriteAllText($c.LocalKey,('y' * 80))
+        [IO.File]::WriteAllText($c.Active,('y' * 80))
         Fail-Once 'ReplaceKey'
     }
     Fail-Once "Wait$expected"
@@ -83,7 +83,7 @@ try {
     $mutations = 0
     $fakeUser = @{Name=([Environment]::MachineName + '\Owner'); User=@{Value='S-1-5-21-123'}}
     $localSid = $fakeUser.User.Value
-    $c = New-DesktopContext (Join-Path $base.FullName 'Program Files') (Join-Path $base.FullName 'Local') $fakeUser
+    $c = New-DesktopContext (Join-Path $base.FullName 'Program Files') $fakeUser
     foreach ($dir in @((Join-Path $c.Root 'scripts'),(Join-Path $c.State 'lan'),(Split-Path $c.Node),(Split-Path $c.Shell))) {
         $null = [IO.Directory]::CreateDirectory($dir)
     }
@@ -138,17 +138,13 @@ try {
         Check Status Off -ReadOnly
     }
 
-    $scenario = 'concurrent profile modification'
-    $null = [IO.Directory]::CreateDirectory($c.ProfileDir)
-    $unrelated = Join-Path $c.ProfileDir 'preferences.json'
-    [IO.File]::WriteAllText($unrelated,'{}')
-    $protected[$unrelated] = (Get-FileHash -LiteralPath $unrelated).Hash
+    $scenario = 'concurrent key modification'
     $fault = 'ReplaceKey'
     Check Enable Repair
-    Assert-True (!$fault -and !$scheduled -and ![IO.File]::Exists($c.Active)) 'Incomplete rollback of owned resources'
-    Assert-True ([IO.File]::ReadAllText($c.LocalKey) -ceq ('y' * 80)) 'Removed concurrently replaced file'
+    Assert-True (!$fault -and !$scheduled) 'Incomplete rollback of owned resources'
+    Assert-True ([IO.File]::ReadAllText($c.Active) -ceq ('y' * 80)) 'Removed concurrently replaced file'
     Check Status Conflict -ReadOnly
-    [IO.File]::Delete($c.LocalKey)
+    [IO.File]::Delete($c.Active)
     Check Status Off -ReadOnly
 
     $scenario = 'enabled'
@@ -188,11 +184,12 @@ try {
     Check Disable Conflict -ReadOnly
     $fakeUser.Name = $originalName
     $scheduled.Triggers.UserId = $originalName
-    $scenario = 'foreign profile'
-    [IO.File]::WriteAllText($c.LocalKey,('x' * 80))
+    $scenario = 'non-elevated task'
+    $scheduled.Principal.RunLevel = 'Limited'
+    Check Status Conflict -ReadOnly
     Check Disable Conflict -ReadOnly
-    Assert-True ([IO.File]::ReadAllText($c.LocalKey) -ceq ('x' * 80)) 'Overwrote foreign profile'
-    [IO.File]::Copy($c.Active,$c.LocalKey,$true)
+    $scheduled.Principal.RunLevel = 'Highest'
+    Check Status On -ReadOnly
 
     foreach ($scenario in 'Stop','Disable','WaitDisabled') {
         $fault = $scenario

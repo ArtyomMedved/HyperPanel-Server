@@ -13,6 +13,7 @@ foreach($tool in $ts,$node,$compiler,"$env:ProgramFiles\PowerShell\7\pwsh.exe"){
 }
 & $node -e "require('node:sqlite'); if (+process.versions.node.split('.')[0]<24) process.exit(1)"
 if($LASTEXITCODE){throw 'Node.js 24+ required'}
+if(!(Test-Path -LiteralPath "$PSScriptRoot\uninstall.exe" -PathType Leaf)){throw 'Missing uninstall.exe'}
 Import-Module Hyper-V
 $info=& $ts status --json | ConvertFrom-Json
 $name=$info.Self.DNSName.TrimEnd('.').ToLowerInvariant()
@@ -44,6 +45,7 @@ try {
    Get-ChildItem -LiteralPath $PSScriptRoot -Filter $pattern -File | Copy-Item -Destination $dest
  }
  foreach($folder in 'scripts','rtc','mac-client'){Copy-Item -LiteralPath "$PSScriptRoot\$folder" -Destination $dest -Recurse}
+ Copy-Item -LiteralPath "$PSScriptRoot\uninstall.exe" -Destination "$dest\uninstall.exe"
  Copy-Item -LiteralPath $build -Destination "$dest\HyperPanelService.exe"
  if($FFmpeg){
    Copy-Item -LiteralPath $FFmpeg -Destination "$dest\rtc\ffmpeg.exe"
@@ -67,11 +69,10 @@ try {
  @("HYPERPANEL_TAILNET_HOST=$name","HYPERPANEL_TAILNET_OWNER=$login","HYPERPANEL_DATA=$data","HYPERPANEL_MACHINE=$env:COMPUTERNAME")|Set-Content "$dest\owner.txt" -Encoding utf8NoBOM
  if($Desktop){
    $key=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-   $null=New-Item "$env:LOCALAPPDATA\HyperPanel" -ItemType Directory -Force
-   foreach($location in $state,"$env:LOCALAPPDATA\HyperPanel"){@{key=$key}|ConvertTo-Json|Set-Content "$location\agent.json" -Encoding utf8NoBOM}
+   @{key=$key}|ConvertTo-Json|Set-Content "$state\agent.json" -Encoding utf8NoBOM
    $a=New-ScheduledTaskAction -Execute "$env:ProgramFiles\PowerShell\7\pwsh.exe" -Argument ('-NoProfile -WindowStyle Hidden -File "'+$dest+'\scripts\start-agent.ps1"') -WorkingDirectory $dest
    $t=New-ScheduledTaskTrigger -AtLogOn -User $user.Name
-   $p=New-ScheduledTaskPrincipal -UserId $user.Name -LogonType Interactive -RunLevel Limited
+   $p=New-ScheduledTaskPrincipal -UserId $user.Name -LogonType Interactive -RunLevel Highest
    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([timespan]::Zero) -MultipleInstances IgnoreNew
    $null=Register-ScheduledTask -TaskName 'HyperPanel Desktop Agent' -Action $a -Trigger $t -Principal $p -Settings $settings
    Start-ScheduledTask -TaskName 'HyperPanel Desktop Agent'

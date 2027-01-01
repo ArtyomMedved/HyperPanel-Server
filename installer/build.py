@@ -9,7 +9,7 @@ import zipfile
 
 BASE = Path(__file__).resolve().parents[1]
 OUT = BASE / 'dist'
-EXE = OUT / 'HyperPanel-Server-0.3.0-beta.3-Setup.exe'
+EXE = OUT / 'HyperPanel-Server-0.3.0-beta.3.1-Setup.exe'
 WINDOWS = os.name == 'nt'
 
 
@@ -93,7 +93,7 @@ def main():
                 '-resource:'+str(package)+',server.zip', '-out:'+str(EXE),
                 'installer/Setup.cs', 'installer/InstallPlan.cs', 'installer/PackageDownload.cs'], check=True)
         sp.run([*run, EXE, '--check'], check=True)
-        portable = OUT / 'HyperPanel-Server-0.3.0-beta.3-Windows-x64.zip'
+        portable = OUT / 'HyperPanel-Server-0.3.0-beta.3.1-Windows-x64.zip'
         shutil.copyfile(package, portable)
     for artifact in (EXE, portable):
         digest = hashlib.sha256(artifact.read_bytes()).hexdigest()

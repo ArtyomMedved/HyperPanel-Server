@@ -12,8 +12,8 @@ using System.Windows.Forms;
 [assembly: TargetFramework(".NETFramework,Version=v4.7.1")]
 [assembly: AssemblyTitle("HyperPanel Server Uninstall")]
 [assembly: AssemblyDescription("Удаление HyperPanel Server")]
-[assembly: AssemblyVersion("0.3.0.3")]
-[assembly: AssemblyInformationalVersion("0.3.0-beta.3")]
+[assembly: AssemblyVersion("0.3.0.31")]
+[assembly: AssemblyInformationalVersion("0.3.0-beta.3.1")]
 
 class UninstallForm : Form {
     readonly string scriptPath;

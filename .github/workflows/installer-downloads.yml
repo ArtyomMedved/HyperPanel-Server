@@ -28,8 +28,8 @@ jobs:
       - name: Build the full installer twice and verify embedded payload and SHA-256
         shell: pwsh
         run: |
-          $exe = 'dist/HyperPanel-Server-0.3.0-beta.3-Setup.exe'
-          $zip = 'dist/HyperPanel-Server-0.3.0-beta.3-Windows-x64.zip'
+          $exe = 'dist/HyperPanel-Server-0.3.0-beta.3.1-Setup.exe'
+          $zip = 'dist/HyperPanel-Server-0.3.0-beta.3.1-Windows-x64.zip'
           $hashes = foreach ($pass in 1,2) {
             python installer/build.py | Out-Host
             if ($LASTEXITCODE) { throw 'Installer build or extraction failed' }
@@ -44,7 +44,7 @@ jobs:
       - name: Exercise WebClient in the full x64 installer without UAC or MSI execution
         shell: pwsh
         run: |
-          $exe = (Resolve-Path 'dist/HyperPanel-Server-0.3.0-beta.3-Setup.exe').Path
+          $exe = (Resolve-Path 'dist/HyperPanel-Server-0.3.0-beta.3.1-Setup.exe').Path
           $out = "$env:RUNNER_TEMP\download-out.txt"
           $err = "$env:RUNNER_TEMP\download-err.txt"
           $process = Start-Process -FilePath $exe -ArgumentList '--check-downloads' -RedirectStandardOutput $out -RedirectStandardError $err -PassThru -Wait
@@ -62,9 +62,9 @@ jobs:
         with:
           name: HyperPanel-Server-x64-${{ github.event.pull_request.head.sha || github.sha }}
           path: |
-            dist/HyperPanel-Server-0.3.0-beta.3-Setup.exe
-            dist/HyperPanel-Server-0.3.0-beta.3-Setup.exe.sha256
-            dist/HyperPanel-Server-0.3.0-beta.3-Windows-x64.zip
-            dist/HyperPanel-Server-0.3.0-beta.3-Windows-x64.zip.sha256
+            dist/HyperPanel-Server-0.3.0-beta.3.1-Setup.exe
+            dist/HyperPanel-Server-0.3.0-beta.3.1-Setup.exe.sha256
+            dist/HyperPanel-Server-0.3.0-beta.3.1-Windows-x64.zip
+            dist/HyperPanel-Server-0.3.0-beta.3.1-Windows-x64.zip.sha256
           retention-days: 5
           if-no-files-found: error

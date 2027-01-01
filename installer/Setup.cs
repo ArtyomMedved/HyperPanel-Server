@@ -13,8 +13,8 @@ using System.Windows.Forms;
 using System.Linq;
 [assembly: TargetFramework(".NETFramework,Version=v4.7.1")]
 [assembly: AssemblyTitle("HyperPanel Server Setup")]
-[assembly: AssemblyVersion("0.3.0.3")]
-[assembly: AssemblyInformationalVersion("0.3.0-beta.3")]
+[assembly: AssemblyVersion("0.3.0.31")]
+[assembly: AssemblyInformationalVersion("0.3.0-beta.3.1")]
 
 class Setup : Form {
     static readonly string root = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
@@ -50,7 +50,7 @@ class Setup : Form {
         ClientSize=new Size(660,565); FormBorderStyle=FormBorderStyle.FixedDialog;
         MaximizeBox=false; StartPosition=FormStartPosition.CenterScreen;
         BackColor=Color.FromArgb(14,24,37); ForeColor=Color.White;
-        Line(22,"HYPERPANEL    /    SERVER                                    0.3.0   BETA 3").ForeColor=mint;
+        Line(22,"HYPERPANEL    /    SERVER                                    0.3.0   BETA 3.1").ForeColor=mint;
         FormClosing+=(s,e)=>{if(working)e.Cancel=true;};
         if(!Pending() && Directory.Exists(target)){
             DesktopPage();

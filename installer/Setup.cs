@@ -267,7 +267,7 @@ class Setup : Form {
                 file.ExtractToFile(path);
             }
         }
-        foreach(string key in new[]{"Install.ps1","Configure.ps1","Desktop.ps1","Update.ps1","rtc/hp-rtc.exe","scripts/HyperPanelService.cs","server.mjs"})
+        foreach(string key in new[]{"Install.ps1","Configure.ps1","Desktop.ps1","Update.ps1","Uninstall.ps1","uninstall.exe","rtc/hp-rtc.exe","scripts/HyperPanelService.cs","server.mjs"})
             if(!File.Exists(Path.Combine(dest,key)))throw new InvalidDataException(key);
     }
     static void CheckRuntime(bool powershell,bool required){

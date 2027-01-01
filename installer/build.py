@@ -33,7 +33,16 @@ def compiler():
             *['-r:'+str(refs / (name+'.dll')) for name in libraries]]
 
 
-def payload(folder):
+def uninstaller(folder, csc, run):
+    exe = folder / 'uninstall.exe'
+    sp.run([*csc, '-target:winexe', '-win32icon:installer/setup.ico',
+            '-resource:installer/Uninstall.ps1,Uninstall.ps1', '-out:'+str(exe),
+            'installer/Uninstall.cs'], check=True)
+    sp.run([*run, str(exe), '--check'], check=True)
+    return exe
+
+
+def payload(folder, uninstall_exe):
     rtc = folder / 'hp-rtc.exe'
     sp.run(['go', 'build', '-trimpath', '-buildvcs=false', '-o', rtc, '.'], cwd='rtc',
            env=dict(os.environ, GOOS='windows', GOARCH='amd64', CGO_ENABLED='0'), check=True)
@@ -51,8 +60,9 @@ def payload(folder):
                                        ('/' not in path and path.endswith(assets))):
                 add(path, path)
         add('installer/Configure.ps1', 'Configure.ps1')
-        for script in ('Desktop.ps1', 'Update.ps1'):
+        for script in ('Desktop.ps1', 'Uninstall.ps1', 'Update.ps1'):
             add('installer/'+script, script)
+        add(uninstall_exe, 'uninstall.exe')
         add(rtc, 'rtc/hp-rtc.exe')
     return package
 
@@ -68,12 +78,14 @@ def main():
             exe = folder / (test+'.exe')
             sp.run([*csc, '-out:'+str(exe), 'installer/'+source+'.cs', 'installer/'+test+'.cs'], check=True)
             sp.run([*run, exe], check=True)
-        package = payload(folder)
+        built_uninstaller = uninstaller(folder, csc, run)
+        package = payload(folder, built_uninstaller)
         with zipfile.ZipFile(package) as archive:
             names = archive.namelist()
             if archive.testzip() or len(set(names)) != len(names):
                 raise ValueError('Invalid payload')
             for name in ('Install.ps1', 'Update.ps1', 'Desktop.ps1', 'Configure.ps1',
+                         'Uninstall.ps1', 'uninstall.exe',
                          'server.mjs', 'scripts/vm-settings.ps1', 'rtc/hp-rtc.exe'):
                 if not archive.getinfo(name).file_size:
                     raise ValueError(name)

@@ -47,11 +47,12 @@ jobs:
           & $compiler /nologo /codepage:65001 /platform:x64 /out:DownloadTests.exe installer\PackageDownload.cs installer\DownloadTests.cs
           if ($LASTEXITCODE) { throw 'Download test build failed' }
           .\DownloadTests.exe
-      - name: Check desktop maintenance, updates and VM limits in isolation
+      - name: Check desktop maintenance, updates, uninstaller and VM limits in isolation
         shell: pwsh
         run: |
           ./tests/desktop-maintenance.ps1
           ./tests/update.ps1
+          ./tests/uninstall.ps1
           ./tests/resource-limits.ps1
       - uses: actions/setup-go@v5
         with:

@@ -13,6 +13,7 @@ foreach($tool in $ts,$node,$compiler,"$env:ProgramFiles\PowerShell\7\pwsh.exe"){
 }
 & $node -e "require('node:sqlite'); if (+process.versions.node.split('.')[0]<24) process.exit(1)"
 if($LASTEXITCODE){throw 'Node.js 24+ required'}
+if(!(Test-Path -LiteralPath "$PSScriptRoot\uninstall.exe" -PathType Leaf)){throw 'Missing uninstall.exe'}
 Import-Module Hyper-V
 $info=& $ts status --json | ConvertFrom-Json
 $name=$info.Self.DNSName.TrimEnd('.').ToLowerInvariant()
@@ -44,6 +45,7 @@ try {
    Get-ChildItem -LiteralPath $PSScriptRoot -Filter $pattern -File | Copy-Item -Destination $dest
  }
  foreach($folder in 'scripts','rtc','mac-client'){Copy-Item -LiteralPath "$PSScriptRoot\$folder" -Destination $dest -Recurse}
+ Copy-Item -LiteralPath "$PSScriptRoot\uninstall.exe" -Destination "$dest\uninstall.exe"
  Copy-Item -LiteralPath $build -Destination "$dest\HyperPanelService.exe"
  if($FFmpeg){
    Copy-Item -LiteralPath $FFmpeg -Destination "$dest\rtc\ffmpeg.exe"

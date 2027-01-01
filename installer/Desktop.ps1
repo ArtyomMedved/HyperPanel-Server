@@ -4,19 +4,17 @@ param([Parameter(Mandatory)][ValidateSet('Status','Enable','Disable')][string]$M
 $ErrorActionPreference = 'Stop'
 $WarningPreference = 'SilentlyContinue'
 
-function New-DesktopContext($programs, $local, $user) {
+function New-DesktopContext($programs, $user) {
     $root = Join-Path $programs 'HyperPanel'
     $state = Join-Path $root 'State/HyperPanel'
-    $profileDir = Join-Path $local 'HyperPanel'
     @{
-        Root=$root; State=$state; ProfileDir=$profileDir; User=$user
+        Root=$root; State=$state; User=$user
         Task='HyperPanel Desktop Agent'
         Shell=Join-Path $programs 'PowerShell/7/pwsh.exe'
         Node=Join-Path $programs 'nodejs/node.exe'
         Arguments='-NoProfile -WindowStyle Hidden -File "' + (Join-Path $root 'scripts/start-agent.ps1') + '"'
         Active=Join-Path $state 'agent.json'
         Inactive=Join-Path $state 'agent.disabled.json'
-        LocalKey=Join-Path $profileDir 'agent.json'
     }
 }
 
@@ -40,7 +38,7 @@ function Test-DesktopVersion($c) {
     $files = @{
         'server.mjs'=@('1a4ede4edfbc40a63527fbc33441502f3d3fdcca8eef66b6c8a6cb787a9eb9c9','6e65f71d716b62dc6c41ddd7d211ce41f4af416215b1cc7f6caf0abd92c7d4ea')
         'agent.mjs'='d0b5ffe7460a7f7ab081d4f389729ee4988bb9f711626a9e0f9d596034f25c2c'
-        'session-agent.mjs'='eb0eed636fa0e916270b6a0613c14664a4e1e3ec4330b251d9c761a35e170b6e'
+        'session-agent.mjs'='150da7a1971013fa84d4be4adeb11ba5d4b6558406f2f9fbf07c5bda6b90886a'
         'host-desktop.mjs'='c50a02d06d8287169163add9e48a1e5410955509f5f64549c71bf36771803af0'
         'scripts/start-agent.ps1'='629fef4b3683d5fe5534924c50c59fbb8e34fce7656c715098de9b69f56fcd93'
         'scripts/host-desktop.ps1'='51aec4240d0928e39a9037fa1c45e2e8317c4396534e49848ef8fb6c73c6243c'
@@ -75,7 +73,7 @@ function Test-DesktopTask($c,$task) {
     $a = @($task.Actions)[0]
     $t = @($task.Triggers)[0]
     return ($task.TaskName -eq $c.Task -and $task.TaskPath -eq '\' -and
-        (Test-DesktopPrincipal $c $task.Principal.UserId) -and $task.Principal.RunLevel -eq 'Limited' -and
+        (Test-DesktopPrincipal $c $task.Principal.UserId) -and $task.Principal.RunLevel -eq 'Highest' -and
         $task.Principal.LogonType -eq 'Interactive' -and
         $a.Execute -eq $c.Shell -and
         $a.Arguments -ceq $c.Arguments -and $a.WorkingDirectory -eq $c.Root -and
@@ -91,7 +89,7 @@ function Get-DesktopTask($c) {
 }
 
 function Get-DesktopStatus($c) {
-    foreach ($dir in @($c.Root,(Join-Path $c.Root 'scripts'),(Join-Path $c.Root 'State'),$c.State,$c.ProfileDir)) {
+    foreach ($dir in @($c.Root,(Join-Path $c.Root 'scripts'),(Join-Path $c.Root 'State'),$c.State)) {
         if (Test-Path -LiteralPath $dir) {
             $item = Get-Item -LiteralPath $dir -Force
             if (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return 'Conflict' }
@@ -103,7 +101,7 @@ function Get-DesktopStatus($c) {
     }
     if (!(Test-DesktopVersion $c)) { return 'Unsupported' }
     $task = Get-DesktopTask $c
-    foreach ($path in $c.Active,$c.Inactive,$c.LocalKey) {
+    foreach ($path in $c.Active,$c.Inactive) {
         if (Test-Path -LiteralPath $path) {
             $item = Get-Item -LiteralPath $path -Force
             if ($item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or
@@ -112,11 +110,9 @@ function Get-DesktopStatus($c) {
     }
     $active = [IO.File]::Exists($c.Active)
     $inactive = [IO.File]::Exists($c.Inactive)
-    $localKey = [IO.File]::Exists($c.LocalKey)
-    if (!$task -and !$active -and !$inactive -and !$localKey) { return 'Off' }
-    if (!$task -or !(Test-DesktopTask $c $task) -or !$localKey -or $active -eq $inactive) { return 'Conflict' }
+    if (!$task -and !$active -and !$inactive) { return 'Off' }
+    if (!$task -or !(Test-DesktopTask $c $task) -or $active -eq $inactive) { return 'Conflict' }
     $keyPath = if ($active) { $c.Active } else { $c.Inactive }
-    if ((Get-FileHash -LiteralPath $keyPath).Hash -ne (Get-FileHash -LiteralPath $c.LocalKey).Hash) { return 'Conflict' }
     try {
         $pair = [IO.File]::ReadAllText($keyPath) | ConvertFrom-Json -AsHashtable
         if ($pair.key -isnot [string] -or $pair.key -notmatch '^[0-9a-f]{64}$') { return 'Conflict' }
@@ -131,7 +127,7 @@ function Get-DesktopStatus($c) {
 function Register-DesktopTask($c) {
     $a = New-ScheduledTaskAction -Execute $c.Shell -Argument $c.Arguments -WorkingDirectory $c.Root
     $t = New-ScheduledTaskTrigger -AtLogOn -User $c.User.Name
-    $p = New-ScheduledTaskPrincipal -UserId $c.User.Name -LogonType Interactive -RunLevel Limited
+    $p = New-ScheduledTaskPrincipal -UserId $c.User.Name -LogonType Interactive -RunLevel Highest
     $settings = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([timespan]::Zero) -MultipleInstances IgnoreNew
     # No -Force: another registration taking this name must win the race.
     $null = Register-ScheduledTask -TaskName $c.Task -TaskPath '\' -Action $a -Trigger $t -Principal $p -Settings $settings
@@ -179,23 +175,17 @@ function Invoke-DesktopChange($c,$operation) {
     } else { return $before }
 
     $created = @()
-    $newDir = $registered = $moved = $false
+    $registered = $moved = $false
     try {
         if ($before -eq 'Off') {
-            if (![IO.Directory]::Exists($c.ProfileDir)) {
-                $null = [IO.Directory]::CreateDirectory($c.ProfileDir)
-                $newDir = $true
-            }
             $key = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
             $bytes = [Text.Encoding]::UTF8.GetBytes((@{key=$key} | ConvertTo-Json -Compress))
             $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes))
-            foreach ($path in $c.LocalKey,$c.Active) {
-                $stream = [IO.File]::Open($path,[IO.FileMode]::CreateNew)
-                try {
-                    $created += $path
-                    $stream.Write($bytes,0,$bytes.Length)
-                } finally { $stream.Dispose() }
-            }
+            $stream = [IO.File]::Open($c.Active,[IO.FileMode]::CreateNew)
+            try {
+                $created += $c.Active
+                $stream.Write($bytes,0,$bytes.Length)
+            } finally { $stream.Dispose() }
             Register-DesktopTask $c
             $registered = $true
         } elseif ($before -eq 'Disabled') {
@@ -243,9 +233,6 @@ function Invoke-DesktopChange($c,$operation) {
                 [IO.File]::Delete($path)
             } catch { $failed = $true }
         }
-        if ($newDir) {
-            try { [IO.Directory]::Delete($c.ProfileDir) } catch { $failed = $true }
-        }
         if (!$failed -and (Get-DesktopStatus $c) -eq $before) { return 'RolledBack' }
         return 'Repair'
     }
@@ -258,7 +245,7 @@ try {
     if (!([Security.Principal.WindowsPrincipal]::new($identity)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
         return 'Incomplete'
     }
-    $context = New-DesktopContext ([Environment]::GetFolderPath('ProgramFiles')) ([Environment]::GetFolderPath('LocalApplicationData')) $identity
+    $context = New-DesktopContext ([Environment]::GetFolderPath('ProgramFiles')) $identity
     $mutex = [Threading.Mutex]::new($false,'Global\HyperPanel.DesktopMaintenance')
     $locked = $false
     try {

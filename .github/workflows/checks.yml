@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: 24
       - run: node desktop-auth.test.mjs
+      - run: node session-agent.test.mjs
       - run: node monitoring.test.mjs
       - run: node rtc-input.test.mjs
       - name: Test resource limits with a simulated host

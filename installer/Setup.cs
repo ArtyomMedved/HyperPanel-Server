@@ -97,7 +97,7 @@ class Setup : Form {
         desktopState.ForeColor=mint;
         message=Line(236,"",82);
         message.ForeColor=Color.LightSteelBlue;
-        Line(328,"Агент позволяет владельцу панели видеть экран этого ПК и управлять мышью и клавиатурой. После включения он запускается при входе в Windows. Пароль панели, сеть и виртуальные машины сохраняются.",112);
+        Line(328,"Агент позволяет владельцу панели видеть экран этого ПК и управлять мышью и клавиатурой, в том числе в окнах с правами администратора. После включения он запускается при входе в Windows. Пароль панели, сеть и виртуальные машины сохраняются.",112);
         Place(bar,32,454,590,6,"");
         refreshDesktop=Place(new Button(),32,483,220,50,"Проверить снова");
         refreshDesktop.FlatStyle=FlatStyle.Flat;
@@ -111,7 +111,7 @@ class Setup : Form {
             var mode=nextDesktopAction;
             if(working || mode==DesktopMode.Status)return;
             string question=mode==DesktopMode.Enable
-                ? "Включить просмотр и управление этим ПК? Агент запустится сейчас и при следующих входах в Windows."
+                ? "Включить просмотр и управление этим ПК? Агент запустится сейчас и при следующих входах в Windows с правами администратора."
                 : "Отключить агент? Текущий доступ к рабочему столу прервётся, автоматический запуск прекратится.";
             if(MessageBox.Show(this,question,"Рабочий стол HyperPanel",MessageBoxButtons.YesNo,
                 MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes)
@@ -162,7 +162,7 @@ class Setup : Form {
                 go.Text="Отключить рабочий стол";
                 nextDesktopAction=DesktopMode.Disable;
                 break;
-            case "Unsupported": message.Text="Версия или состав файлов сервера не соответствует поддерживаемым сборкам beta.2 и beta.3. Используйте совместимый мастер.";break;
+            case "Unsupported": message.Text="Версия или состав файлов сервера не соответствует поддерживаемой сборке. Используйте совместимый мастер.";break;
             case "Incomplete": message.Text="Не удалось подтвердить установку. Проверьте службу и файлы HyperPanel. Если установка не завершена, откройте мастер заново.";break;
             case "Conflict": message.Text="Задача агента или файлы профиля не соответствуют этой установке и учётной записи. Проверьте, под кем выполнен вход в Windows.";break;
             case "Runtime": message.Text="Проверьте установку PowerShell 7.4 или новее в стандартной папке.";break;

@@ -67,11 +67,10 @@ try {
  @("HYPERPANEL_TAILNET_HOST=$name","HYPERPANEL_TAILNET_OWNER=$login","HYPERPANEL_DATA=$data","HYPERPANEL_MACHINE=$env:COMPUTERNAME")|Set-Content "$dest\owner.txt" -Encoding utf8NoBOM
  if($Desktop){
    $key=[Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-   $null=New-Item "$env:LOCALAPPDATA\HyperPanel" -ItemType Directory -Force
-   foreach($location in $state,"$env:LOCALAPPDATA\HyperPanel"){@{key=$key}|ConvertTo-Json|Set-Content "$location\agent.json" -Encoding utf8NoBOM}
+   @{key=$key}|ConvertTo-Json|Set-Content "$state\agent.json" -Encoding utf8NoBOM
    $a=New-ScheduledTaskAction -Execute "$env:ProgramFiles\PowerShell\7\pwsh.exe" -Argument ('-NoProfile -WindowStyle Hidden -File "'+$dest+'\scripts\start-agent.ps1"') -WorkingDirectory $dest
    $t=New-ScheduledTaskTrigger -AtLogOn -User $user.Name
-   $p=New-ScheduledTaskPrincipal -UserId $user.Name -LogonType Interactive -RunLevel Limited
+   $p=New-ScheduledTaskPrincipal -UserId $user.Name -LogonType Interactive -RunLevel Highest
    $settings=New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([timespan]::Zero) -MultipleInstances IgnoreNew
    $null=Register-ScheduledTask -TaskName 'HyperPanel Desktop Agent' -Action $a -Trigger $t -Principal $p -Settings $settings
    Start-ScheduledTask -TaskName 'HyperPanel Desktop Agent'
